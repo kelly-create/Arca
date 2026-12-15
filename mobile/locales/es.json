@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Permite que Arca use la cámara para escanear códigos QR.",
+    "NSLocalNetworkUsageDescription": "Arca se conecta a la aplicación de escritorio en tu LAN.",
+    "NSMicrophoneUsageDescription": "Permite que Arca use tu micrófono para el dictado por voz, transcrito en este teléfono o en tu ordenador vinculado.",
+    "NSPhotoLibraryAddUsageDescription": "Permite que Arca guarde imágenes de tus sesiones en Fotos.",
+    "NSPhotoLibraryUsageDescription": "Permite que Arca adjunte fotos de tu fototeca a una sesión de terminal en tu escritorio emparejado."
+  }
+}

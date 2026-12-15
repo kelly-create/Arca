@@ -1,0 +1,183 @@
+name: Arca Windows Release Build
+
+on:
+  push:
+    branches: [arca]
+    paths: ['.github/workflows/arca-windows.yml', '.github/arca-build']
+  workflow_dispatch:
+    inputs:
+      create_draft_release:
+        description: Create or update a GitHub Draft Release with latest.yml
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arca-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: github.repository == 'kelly-create/Arca' && github.ref == 'refs/heads/arca'
+    runs-on: windows-2022
+    timeout-minutes: 100
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_BUILD_COMMIT: ${{ github.sha }}
+      NODE_OPTIONS: --max-old-space-size=4096
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          # The branding gate compares translation key structure with HEAD^.
+          fetch-depth: 2
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: config/.bun-version
+      - name: Verify Arca branding gate
+        run: node scripts/verify-arca-branding.mjs
+      - name: Resolve version and guard published releases
+        id: version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $pkg = Get-Content -Raw package.json | ConvertFrom-Json
+          $ver = $pkg.version
+          if (-not $ver) { throw 'Missing version in package.json' }
+          $tag = "v$ver"
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $publishDraft = ('${{ github.event_name }}' -ne 'workflow_dispatch') -or ('${{ inputs.create_draft_release }}' -ne 'false')
+          "publish_draft=$($publishDraft.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          if ($publishDraft) {
+            $ErrorActionPreference = 'Continue'
+            $relJson = gh api "repos/${{ github.repository }}/releases/tags/$tag" 2>$null
+            $code = $LASTEXITCODE
+            $global:LASTEXITCODE = 0
+            $ErrorActionPreference = 'Stop'
+            if ($code -eq 0 -and $relJson) {
+              $rel = $relJson | ConvertFrom-Json
+              if ($rel.draft -eq $false) {
+                throw "Release $tag is already published; bump package.json version before publishing a new release."
+              }
+            } else {
+              Write-Host "No published release found for $tag yet; proceeding."
+            }
+          }
+          exit 0
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - run: pnpm run build:release
+      - run: pnpm run ensure:electron-runtime
+      - name: Test Windows CLI launcher (Rust)
+        shell: pwsh
+        run: |
+          $env:ORCA_LAUNCHER_VERSION = '${{ steps.version.outputs.version }}'
+          $env:ORCA_LAUNCHER_ICON = (Resolve-Path 'resources/build/icon.ico').Path
+          cargo test --manifest-path native/windows-cli-launcher/Cargo.toml --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package Windows x64 installer locally
+        shell: pwsh
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Package locally first: no draft asset is uploaded until the packaged launcher passes verification.
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --win --x64 --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify packaged Windows CLI launcher
+        shell: pwsh
+        run: |
+          $appExe = 'dist/win-unpacked/Arca.exe'
+          $launcher = 'dist/win-unpacked/resources/bin/orca.exe'
+          $restartLauncher = 'dist/win-unpacked/resources/bin/orca-administrator-restart.exe'
+          $expectedVersion = '${{ steps.version.outputs.version }}'
+          if (-not (Test-Path -LiteralPath $appExe)) { throw "Missing packaged Arca.exe at $appExe" }
+          if (-not (Test-Path -LiteralPath $launcher)) { throw "Missing packaged CLI launcher at $launcher" }
+          if (-not (Test-Path -LiteralPath $restartLauncher)) { throw "Missing administrator restart launcher at $restartLauncher" }
+          $versionOutput = & $launcher --version 2>&1
+          if ($LASTEXITCODE -ne 0) { throw "Packaged CLI launcher failed with exit code ${LASTEXITCODE}: $versionOutput" }
+          $reportedVersion = ($versionOutput | Out-String).Trim()
+          if ($reportedVersion -ne $expectedVersion) {
+            throw "Packaged CLI launcher reported '$reportedVersion', expected '$expectedVersion'"
+          }
+          $restartInfo = (Get-Item -LiteralPath $restartLauncher).VersionInfo
+          if ($restartInfo.ProductName -ne 'Arca') {
+            throw "Administrator restart launcher has unexpected ProductName: $($restartInfo.ProductName)"
+          }
+          $restartProcess = Start-Process -FilePath $restartLauncher -Wait -PassThru -WindowStyle Hidden
+          if ($restartProcess.ExitCode -ne 0) {
+            throw "Administrator restart launcher failed with exit code $($restartProcess.ExitCode)"
+          }
+      - name: Verify installer and record SHA256
+        shell: pwsh
+        run: |
+          $exe = Get-Item -LiteralPath 'dist/arca-windows-setup.exe' -ErrorAction Stop
+          if ($exe.Length -lt 1MB) { throw 'Invalid installer size' }
+          $lines = @("$((Get-FileHash $exe.FullName -Algorithm SHA256).Hash)  $($exe.Name)")
+          if (Test-Path -LiteralPath 'dist/latest.yml') {
+            $yml = Get-Item -LiteralPath 'dist/latest.yml'
+            $lines += "$((Get-FileHash $yml.FullName -Algorithm SHA256).Hash)  $($yml.Name)"
+          } elseif ('${{ steps.version.outputs.publish_draft }}' -eq 'true') {
+            throw 'Missing dist/latest.yml for draft release'
+          }
+          if (Test-Path -LiteralPath 'dist/arca-windows-setup.exe.blockmap') {
+            $blockmap = Get-Item -LiteralPath 'dist/arca-windows-setup.exe.blockmap'
+            $lines += "$((Get-FileHash $blockmap.FullName -Algorithm SHA256).Hash)  $($blockmap.Name)"
+          }
+          $lines | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+      - name: Create or update Draft Release and upload verified assets
+        if: steps.version.outputs.publish_draft == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = '${{ steps.version.outputs.tag }}'
+          $repo = '${{ github.repository }}'
+          $ErrorActionPreference = 'Continue'
+          $existing = & gh release view $tag --repo $repo --json isDraft 2>&1
+          $viewExit = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          $existingText = ($existing | Out-String).Trim()
+          if ($viewExit -eq 0) {
+            $isDraft = ($existingText | ConvertFrom-Json).isDraft
+            if (-not $isDraft) { throw "Release $tag is already published; refusing to upload assets." }
+          } elseif ($existingText -match '(?i)(\b404\b|release not found)') {
+            gh release create $tag --repo $repo --draft --target "${{ github.sha }}" --title "Arca $tag" --notes "Automated Windows build for $tag."
+            if ($LASTEXITCODE -ne 0) { throw "Failed to create draft release $tag" }
+          } else {
+            throw "Failed to inspect release $tag (exit $viewExit): $existingText"
+          }
+          $uploadPaths = @('dist/arca-windows-setup.exe', 'dist/latest.yml', 'dist/SHA256SUMS.txt')
+          if (Test-Path -LiteralPath 'dist/arca-windows-setup.exe.blockmap') {
+            $uploadPaths += 'dist/arca-windows-setup.exe.blockmap'
+          }
+          $uploadArgs = @('release', 'upload', $tag, '--repo', $repo, '--clobber') + $uploadPaths
+          & gh @uploadArgs
+          if ($LASTEXITCODE -ne 0) { throw "Failed to upload verified assets to draft release $tag" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arca-windows-x64-setup-${{ github.run_number }}
+          path: dist/arca-windows-setup.exe
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arca-windows-x64-sha256-${{ github.run_number }}
+          path: dist/SHA256SUMS.txt
+          archive: false
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Allow Arca to use the camera for QR code scanning.",
+    "NSLocalNetworkUsageDescription": "Arca connects to the desktop app on your LAN.",
+    "NSMicrophoneUsageDescription": "Allow Arca to use your microphone for voice dictation, transcribed on this phone or on your paired computer.",
+    "NSPhotoLibraryAddUsageDescription": "Allow Arca to save images from your sessions to Photos.",
+    "NSPhotoLibraryUsageDescription": "Allow Arca to attach photos from your library to a terminal session on your paired desktop."
+  }
+}
