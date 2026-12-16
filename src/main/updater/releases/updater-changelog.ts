@@ -11,7 +11,7 @@ type ChangelogEntry = {
   releaseNotesUrl: string
 }
 
-const CHANGELOG_URL = 'https://orca.dev/changelog'
+const CHANGELOG_URL = 'https://github.com/kelly-create/Arca/releases'
 
 function isValidEntry(entry: ChangelogEntry): boolean {
   return (

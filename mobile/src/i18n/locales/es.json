@@ -275,8 +275,8 @@
     "download": {
       "title": "Descarga la nueva app de Arca",
       "description": "Esta app sigue funcionando, pero las actualizaciones y correcciones de seguridad ahora llegan a través de la nueva app. El cambio lleva unos minutos.",
-      "installTitle": "Descarga la nueva app",
-      "installDescription": "Si tu teléfono lo pide, permite que tu navegador instale apps.",
+      "installTitle": "Paquete de Android no disponible",
+      "installDescription": "No hay ningún paquete de instalación de Android disponible en este momento. Sigue usando esta versión; te lo recordaremos en una semana.",
       "download": "Descargar",
       "keepThisVersion": "Conservar esta versión",
       "keepThisVersionNote": "Te perderás las correcciones de seguridad. Te lo recordaremos en una semana."
@@ -1989,7 +1989,7 @@
       "getVersion": "Obtener Arca {{version}}",
       "mobileTooOldAppStore": "Este host necesita una versión más reciente de Arca Mobile. Actualiza Arca Mobile desde la App Store y vuelve a intentarlo con este host.",
       "mobileTooOldGooglePlay": "Este host necesita una versión más reciente de Arca Mobile. Actualiza Arca Mobile desde Google Play y vuelve a intentarlo con este host.",
-      "mobileTooOldGitHubReleases": "Este host necesita una versión más reciente de Arca Mobile. Actualiza Arca Mobile desde GitHub Releases y vuelve a intentarlo con este host.",
+      "mobileTooOldGitHubReleases": "Este host necesita una versión más reciente de Arca Mobile, pero no hay ningún paquete de instalación de Android disponible en este momento. Vuelve a intentarlo con este host más tarde o usa Arca desde Google Play.",
       "openAppStore": "Abrir App Store",
       "openGooglePlay": "Abrir Google Play",
       "openGitHubReleases": "Abrir GitHub Releases",
@@ -2001,7 +2001,7 @@
       "updateRecoveryNote": "¿Ya has actualizado? Vuelve a Hosts y actualiza la conexión. Si este mensaje persiste, elimina este host y vuelve a emparejarlo.",
       "workspaceNeedsUpdateAppStore": "El espacio de trabajo móvil de este host necesita una versión más reciente de Arca Mobile. Actualiza Arca Mobile desde la App Store y vuelve a intentarlo con este host.",
       "workspaceNeedsUpdateGooglePlay": "El espacio de trabajo móvil de este host necesita una versión más reciente de Arca Mobile. Actualiza Arca Mobile desde Google Play y vuelve a intentarlo con este host.",
-      "workspaceNeedsUpdateGitHubReleases": "El espacio de trabajo móvil de este host necesita una versión más reciente de Arca Mobile. Actualiza Arca Mobile desde GitHub Releases y vuelve a intentarlo con este host."
+      "workspaceNeedsUpdateGitHubReleases": "El espacio de trabajo móvil de este host necesita una versión más reciente de Arca Mobile, pero no hay ningún paquete de instalación de Android disponible en este momento. Vuelve a intentarlo con este host más tarde o usa Arca desde Google Play."
     },
     "richMarkdownEditor": {
       "imageUrl": "URL de la imagen",

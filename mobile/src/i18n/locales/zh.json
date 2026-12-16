@@ -268,8 +268,8 @@
     "download": {
       "title": "获取新版 Arca 应用",
       "description": "此应用仍可继续使用，但今后的更新和安全修复将通过新应用提供。切换只需几分钟",
-      "installTitle": "下载新应用",
-      "installDescription": "如果手机询问，请允许浏览器安装应用",
+      "installTitle": "Android 安装包不可用",
+      "installDescription": "目前没有可用的 Android 安装包。请继续使用此版本；我们会在一周后再提醒你。",
       "download": "下载",
       "keepThisVersion": "保留此版本",
       "keepThisVersionNote": "你将收不到安全修复。我们会在一周后再提醒你"
@@ -1932,7 +1932,7 @@
       "getVersion": "获取 Arca {{version}}",
       "mobileTooOldAppStore": "此主机需要更新版本的 Arca Mobile。请从 App Store 更新 Arca Mobile，然后重新连接此主机",
       "mobileTooOldGooglePlay": "此主机需要更新版本的 Arca Mobile。请从 Google Play 更新 Arca Mobile，然后重新连接此主机",
-      "mobileTooOldGitHubReleases": "此主机需要更新版本的 Arca Mobile。请从 GitHub Releases 更新 Arca Mobile，然后重新连接此主机",
+      "mobileTooOldGitHubReleases": "此主机需要更新版本的 Arca Mobile，但目前没有可用的 Android 安装包。请稍后重新连接此主机，或改用 Google Play 版的 Arca。",
       "openAppStore": "打开 App Store",
       "openGooglePlay": "打开 Google Play",
       "openGitHubReleases": "打开 GitHub Releases",
@@ -1944,7 +1944,7 @@
       "updateRecoveryNote": "已经更新？请返回“主机”并刷新连接。如果仍显示此消息，请移除此主机并重新配对",
       "workspaceNeedsUpdateAppStore": "此主机的移动端工作区需要更新版本的 Arca Mobile。请从 App Store 更新 Arca Mobile，然后重新连接此主机",
       "workspaceNeedsUpdateGooglePlay": "此主机的移动端工作区需要更新版本的 Arca Mobile。请从 Google Play 更新 Arca Mobile，然后重新连接此主机",
-      "workspaceNeedsUpdateGitHubReleases": "此主机的移动端工作区需要更新版本的 Arca Mobile。请从 GitHub Releases 更新 Arca Mobile，然后重新连接此主机"
+      "workspaceNeedsUpdateGitHubReleases": "此主机的移动端工作区需要更新版本的 Arca Mobile，但目前没有可用的 Android 安装包。请稍后重新连接此主机，或改用 Google Play 版的 Arca。"
     },
     "richMarkdownEditor": {
       "imageUrl": "图像 URL",

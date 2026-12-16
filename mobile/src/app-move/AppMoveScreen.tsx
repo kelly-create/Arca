@@ -22,9 +22,13 @@ import {
   useAppMoveState,
   type AppMoveScreen as Screen
 } from './app-move-gate'
-import { NEW_APP_PLAY_URL, openNewAppDownload } from './new-app-download'
+import {
+  NEW_APP_APK_RELEASE_AVAILABLE,
+  NEW_APP_PLAY_URL,
+  openNewAppDownload
+} from './new-app-download'
 
-function moveSteps(t: Translate, screen: Screen): NumberedStep[] {
+function moveSteps(t: Translate, screen: Screen, downloadUnavailable: boolean): NumberedStep[] {
   const first =
     screen === 'play'
       ? {
@@ -34,12 +38,15 @@ function moveSteps(t: Translate, screen: Screen): NumberedStep[] {
         }
       : {
           id: 'install',
-          title: t('appMove.download.installTitle', 'Download the new app'),
+          title: t('appMove.download.installTitle', 'Android package not available'),
           desc: t(
             'appMove.download.installDescription',
-            'If your phone asks, allow your browser to install apps.'
+            "No Android installation package is available right now. Keep using this version; we'll remind you in a week."
           )
         }
+  if (screen !== 'play' && downloadUnavailable) {
+    return [first]
+  }
   return [
     first,
     {
@@ -78,6 +85,7 @@ export function AppMoveScreen() {
   const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { screen, cameFromPlay } = useAppMoveState()
   const [downloading, setDownloading] = useState(false)
+  const [downloadUnavailable, setDownloadUnavailable] = useState(!NEW_APP_APK_RELEASE_AVAILABLE)
   const [viewportHeight, setViewportHeight] = useState(0)
   const [contentHeight, setContentHeight] = useState(0)
   useEffect(() => {
@@ -104,9 +112,16 @@ export function AppMoveScreen() {
 
   const download = () => {
     setDownloading(true)
-    void openNewAppDownload().finally(() => setDownloading(false))
+    void openNewAppDownload()
+      .then((opened) => {
+        if (!opened) {
+          setDownloadUnavailable(true)
+        }
+      })
+      .finally(() => setDownloading(false))
   }
   const play = screen === 'play'
+  const canDownload = !play && !downloadUnavailable
   const column = isWideLayout && {
     maxWidth: contentMaxWidth,
     width: '100%' as const,
@@ -161,7 +176,7 @@ export function AppMoveScreen() {
                 )}
           </Text>
         </View>
-        <NumberedStepsPanel steps={moveSteps(t, screen)} />
+        <NumberedStepsPanel steps={moveSteps(t, screen, downloadUnavailable)} />
         <View style={styles.reassurance}>
           <CircleCheck size={20} color={colors.statusGreen} strokeWidth={2} />
           <Text style={styles.reassuranceText}>
@@ -175,28 +190,30 @@ export function AppMoveScreen() {
       <View
         style={[styles.actions, contentHeight > viewportHeight && styles.actionsOverScroll, column]}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: downloading }}
-          disabled={downloading}
-          style={({ pressed }) => [
-            styles.cta,
-            pressed && styles.pressed,
-            downloading && styles.disabled
-          ]}
-          onPress={play ? () => openExternalLink(NEW_APP_PLAY_URL) : download}
-        >
-          {play ? (
-            <ExternalLink size={18} color={colors.onAccent} strokeWidth={2.2} />
-          ) : (
-            <Download size={18} color={colors.onAccent} strokeWidth={2.2} />
-          )}
-          <Text style={styles.ctaLabel}>
-            {play
-              ? t('appMove.play.openGooglePlay', 'Open Google Play')
-              : t('appMove.download.download', 'Download')}
-          </Text>
-        </Pressable>
+        {play || canDownload ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: downloading }}
+            disabled={downloading}
+            style={({ pressed }) => [
+              styles.cta,
+              pressed && styles.pressed,
+              downloading && styles.disabled
+            ]}
+            onPress={play ? () => openExternalLink(NEW_APP_PLAY_URL) : download}
+          >
+            {play ? (
+              <ExternalLink size={18} color={colors.onAccent} strokeWidth={2.2} />
+            ) : (
+              <Download size={18} color={colors.onAccent} strokeWidth={2.2} />
+            )}
+            <Text style={styles.ctaLabel}>
+              {play
+                ? t('appMove.play.openGooglePlay', 'Open Google Play')
+                : t('appMove.download.download', 'Download')}
+            </Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}

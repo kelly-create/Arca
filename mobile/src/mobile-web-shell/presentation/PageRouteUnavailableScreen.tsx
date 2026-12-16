@@ -24,6 +24,9 @@ export function PageRouteUnavailableScreen({
   const t = useMobileTranslation()
   const router = useRouteHandoff()
   const update = useMobileUpdateLink()
+  const updateAction = update
+    ? { label: update.label, onPress: () => openExternalLink(update.url) }
+    : null
   const profile = useHostProfile(hostId)
   const title = useHostDisplay(profile).title
   // Until its profile reads (or for an unknown id) there is no name to say.
@@ -78,8 +81,8 @@ export function PageRouteUnavailableScreen({
                   'This screen needs a newer Arca.'
                 )
           }
-          action={{ label: update.label, onPress: () => openExternalLink(update.url) }}
-          secondaryAction={back}
+          action={updateAction ?? back}
+          secondaryAction={updateAction ? back : null}
         />
       )}
     </View>

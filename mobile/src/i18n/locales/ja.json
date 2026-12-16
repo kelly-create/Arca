@@ -268,8 +268,8 @@
     "download": {
       "title": "新しい Arca アプリを入手",
       "description": "このアプリは引き続き使えますが、今後のアップデートとセキュリティ修正は新しいアプリで配信されます。移行は数分で完了します。",
-      "installTitle": "新しいアプリをダウンロード",
-      "installDescription": "確認が表示されたら、ブラウザにアプリのインストールを許可してください。",
+      "installTitle": "Android パッケージは利用できません",
+      "installDescription": "現在、Android 用のインストールパッケージはありません。このバージョンを引き続きご利用ください。1 週間後にもう一度お知らせします。",
       "download": "ダウンロード",
       "keepThisVersion": "このバージョンを使う",
       "keepThisVersionNote": "セキュリティ修正は届かなくなります。1 週間後にもう一度お知らせします。"
@@ -1932,7 +1932,7 @@
       "getVersion": "Arca {{version}} を入手",
       "mobileTooOldAppStore": "このホストには、より新しいバージョンの Arca Mobile が必要です。App Store から Arca Mobile を更新して、このホストへの接続を再試行してください。",
       "mobileTooOldGooglePlay": "このホストには、より新しいバージョンの Arca Mobile が必要です。Google Play から Arca Mobile を更新して、このホストへの接続を再試行してください。",
-      "mobileTooOldGitHubReleases": "このホストには、より新しいバージョンの Arca Mobile が必要です。GitHub Releases から Arca Mobile を更新して、このホストへの接続を再試行してください。",
+      "mobileTooOldGitHubReleases": "このホストにはより新しいバージョンの Arca Mobile が必要ですが、現在、Android 用のインストールパッケージはありません。後でこのホストへの接続を再試行するか、Google Play 版の Arca をご利用ください。",
       "openAppStore": "App Store を開く",
       "openGooglePlay": "Google Play を開く",
       "openGitHubReleases": "GitHub Releases を開く",
@@ -1944,7 +1944,7 @@
       "updateRecoveryNote": "すでに更新済みですか？「ホスト」に戻り、接続を更新してください。このメッセージが表示され続ける場合は、このホストを削除して、再度ペアリングしてください。",
       "workspaceNeedsUpdateAppStore": "このホストのモバイルワークスペースには、より新しいバージョンの Arca Mobile が必要です。App Store から Arca Mobile を更新して、このホストへの接続を再試行してください。",
       "workspaceNeedsUpdateGooglePlay": "このホストのモバイルワークスペースには、より新しいバージョンの Arca Mobile が必要です。Google Play から Arca Mobile を更新して、このホストへの接続を再試行してください。",
-      "workspaceNeedsUpdateGitHubReleases": "このホストのモバイルワークスペースには、より新しいバージョンの Arca Mobile が必要です。GitHub Releases から Arca Mobile を更新して、このホストへの接続を再試行してください。"
+      "workspaceNeedsUpdateGitHubReleases": "このホストのモバイルワークスペースにはより新しいバージョンの Arca Mobile が必要ですが、現在、Android 用のインストールパッケージはありません。後でこのホストへの接続を再試行するか、Google Play 版の Arca をご利用ください。"
     },
     "richMarkdownEditor": {
       "imageUrl": "画像 URL",

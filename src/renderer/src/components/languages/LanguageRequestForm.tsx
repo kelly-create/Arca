@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { track } from '@/diagnostics/telemetry/telemetry'
 import { onboardingLanguageMetadata } from '../onboarding/onboarding-language-telemetry'
+import { arcaFeatures } from '../../../../shared/arca-features'
 
 /** The picker's footer row; flat like the other dialogs' footers. Shared with the request form. */
 export const LANGUAGE_PICKER_FOOTER_CLASS =
@@ -24,11 +25,15 @@ export function LanguageRequestForm({
   initialDraft?: string
 }): React.JSX.Element {
   const t = useTranslate()
+  const feedbackEnabled = arcaFeatures.dataCollection
   const [draft, setDraft] = useState(initialDraft)
   const [status, setStatus] = useState<'idle' | 'pending' | 'error' | 'success'>('idle')
   const pending = useRef(false)
   const input = useRef<HTMLInputElement>(null)
   const submit = async (): Promise<void> => {
+    if (!feedbackEnabled) {
+      return
+    }
     const request = draft.trim()
     if (!request) {
       // Why: the submit button stays enabled; an empty submit points at the field instead.
@@ -102,7 +107,7 @@ export function LanguageRequestForm({
             {t('languages.done', 'Done')}
           </Button>
         ) : (
-          <Button type="submit" size="sm" disabled={status === 'pending'}>
+          <Button type="submit" size="sm" disabled={status === 'pending' || !feedbackEnabled}>
             {t('onboarding.language.requestAction', 'Request language')}
           </Button>
         )}

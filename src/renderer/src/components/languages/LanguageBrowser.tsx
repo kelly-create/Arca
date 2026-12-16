@@ -13,6 +13,7 @@ import {
   PLUGIN_LANGUAGE_PACK_MIN_COVERAGE
 } from '../../../../shared/plugins/languages/plugin-language-pack-coverage'
 import { requestPluginBrowse } from '@/store/plugins/navigation/plugin-preview-request'
+import { arcaFeatures } from '../../../../shared/arca-features'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import type { LanguageRowModel } from './LanguagePackRow'
 import { LanguagePickerView } from './LanguagePickerView'
@@ -267,7 +268,11 @@ export function LanguageBrowser({
       }}
       requesting={requestDraft !== null}
       requestDraft={requestDraft ?? undefined}
-      onRequest={isWebClientLocation() ? undefined : (draft = '') => setRequestDraft(draft)}
+      onRequest={
+        isWebClientLocation() || !arcaFeatures.dataCollection
+          ? undefined
+          : (draft = '') => setRequestDraft(draft)
+      }
       onRequestBack={() => setRequestDraft(null)}
       onManagePlugins={
         onboarding || !catalogSupported

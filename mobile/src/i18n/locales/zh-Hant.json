@@ -268,8 +268,8 @@
     "download": {
       "title": "取得新版 Arca App",
       "description": "此 App 仍可繼續使用，但之後的更新與安全性修正將透過新 App 提供。切換只需要幾分鐘。",
-      "installTitle": "下載新 App",
-      "installDescription": "如果手機詢問，請允許瀏覽器安裝 App。",
+      "installTitle": "Android 安裝套件無法使用",
+      "installDescription": "目前沒有可用的 Android 安裝套件。請繼續使用此版本；我們會在一週後再提醒你。",
       "download": "下載",
       "keepThisVersion": "保留此版本",
       "keepThisVersionNote": "你將收不到安全性修正。我們會在一週後再提醒你。"
@@ -1932,7 +1932,7 @@
       "getVersion": "取得 Arca {{version}}",
       "mobileTooOldAppStore": "此主機需要較新版本的 Arca Mobile。請從 App Store 更新 Arca Mobile，再重新連線至此主機。",
       "mobileTooOldGooglePlay": "此主機需要較新版本的 Arca Mobile。請從 Google Play 更新 Arca Mobile，再重新連線至此主機。",
-      "mobileTooOldGitHubReleases": "此主機需要較新版本的 Arca Mobile。請從 GitHub Releases 更新 Arca Mobile，再重新連線至此主機。",
+      "mobileTooOldGitHubReleases": "此主機需要較新版本的 Arca Mobile，但目前沒有可用的 Android 安裝套件。請稍後再重新連線至此主機，或改用 Google Play 版的 Arca。",
       "openAppStore": "開啟 App Store",
       "openGooglePlay": "開啟 Google Play",
       "openGitHubReleases": "開啟 GitHub Releases",
@@ -1944,7 +1944,7 @@
       "updateRecoveryNote": "已經更新了嗎？請返回「主機」並重新整理連線。如果仍顯示此訊息，請移除此主機並重新配對。",
       "workspaceNeedsUpdateAppStore": "此主機的行動版工作區需要較新版本的 Arca Mobile。請從 App Store 更新 Arca Mobile，再重新連線至此主機。",
       "workspaceNeedsUpdateGooglePlay": "此主機的行動版工作區需要較新版本的 Arca Mobile。請從 Google Play 更新 Arca Mobile，再重新連線至此主機。",
-      "workspaceNeedsUpdateGitHubReleases": "此主機的行動版工作區需要較新版本的 Arca Mobile。請從 GitHub Releases 更新 Arca Mobile，再重新連線至此主機。"
+      "workspaceNeedsUpdateGitHubReleases": "此主機的行動版工作區需要較新版本的 Arca Mobile，但目前沒有可用的 Android 安裝套件。請稍後再重新連線至此主機，或改用 Google Play 版的 Arca。"
     },
     "richMarkdownEditor": {
       "imageUrl": "圖片網址",

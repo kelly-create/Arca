@@ -12,7 +12,6 @@ import type { MobileWebBundleCompatVerdict } from '../../transport/web-bundle/mo
 import type { PageRouteRefusalVerdict } from '../../mobile-web-shell/routing/page-route-policy'
 import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 
-const RELEASES_URL = 'https://github.com/stablyai/orca/releases'
 const IOS_APP_STORE_URL = 'itms-apps://apps.apple.com/app/orca-ide/id6766130217'
 const GOOGLE_PLAY_URL = 'https://play.google.com/store/apps/details?id=dev.orca.app'
 
@@ -55,7 +54,7 @@ function mobileUpdateChannel(): 'app-store' | 'google-play' | 'github-releases' 
   return isGooglePlayInstall ? 'google-play' : 'github-releases'
 }
 
-function mobileUpdateChannelTarget(t: Translate): { label: string; url: string } {
+function mobileUpdateChannelTarget(t: Translate): { label: string; url: string } | null {
   switch (mobileUpdateChannel()) {
     case 'app-store':
       return {
@@ -68,10 +67,8 @@ function mobileUpdateChannelTarget(t: Translate): { label: string; url: string }
         url: GOOGLE_PLAY_URL
       }
     case 'github-releases':
-      return {
-        label: t('components.protocolBlockScreen.openGitHubReleases', 'Open GitHub Releases'),
-        url: RELEASES_URL
-      }
+      // No Android APK release channel exists, so there is no Releases page to send people to.
+      return null
   }
 }
 
@@ -113,7 +110,7 @@ function blockBody(
       case 'github-releases':
         return t(
           'components.protocolBlockScreen.mobileTooOldGitHubReleases',
-          'This host needs a newer Arca Mobile app. Update Arca Mobile from GitHub Releases, then try this host again.'
+          'This host needs a newer Arca Mobile app, but no Android installation package is available right now. Try this host again later or use Arca from Google Play.'
         )
     }
   }
@@ -131,15 +128,18 @@ function blockBody(
     case 'github-releases':
       return t(
         'components.protocolBlockScreen.workspaceNeedsUpdateGitHubReleases',
-        "This host's mobile workspace needs a newer Arca Mobile app. Update Arca Mobile from GitHub Releases, then try this host again."
+        "This host's mobile workspace needs a newer Arca Mobile app, but no Android installation package is available right now. Try this host again later or use Arca from Google Play."
       )
   }
 }
 
-/** Where this phone gets a newer Orca Mobile: the known update, else its store. */
-export function useMobileUpdateLink(): { label: string; url: string } {
+/** Where this phone gets a newer Arca Mobile: the known update, else its store; null when no channel exists. */
+export function useMobileUpdateLink(): { label: string; url: string } | null {
   const t = useMobileTranslation()
   const mobileUpdate = useWallAppUpdate()
+  if (mobileUpdateChannel() === 'github-releases') {
+    return null
+  }
   return mobileUpdate
     ? {
         label: t('components.protocolBlockScreen.getVersion', 'Get Arca {{version}}', {

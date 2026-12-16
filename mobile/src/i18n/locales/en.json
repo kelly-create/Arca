@@ -492,8 +492,8 @@
     "download": {
       "title": "Get the new Arca app",
       "description": "This app still works, but updates and security fixes now come through the new app. Switching takes a few minutes.",
-      "installTitle": "Download the new app",
-      "installDescription": "If your phone asks, allow your browser to install apps.",
+      "installTitle": "Android package not available",
+      "installDescription": "No Android installation package is available right now. Keep using this version; we'll remind you in a week.",
       "download": "Download",
       "keepThisVersion": "Keep this version",
       "keepThisVersionNote": "You'll miss security fixes. We'll remind you in a week."
@@ -1723,10 +1723,10 @@
       "desktopUpdateFeature": "This phone needs a newer Arca there. On the computer, open Arca and check for updates.",
       "mobileTooOldAppStore": "This host needs a newer Arca Mobile app. Update Arca Mobile from the App Store, then try this host again.",
       "mobileTooOldGooglePlay": "This host needs a newer Arca Mobile app. Update Arca Mobile from Google Play, then try this host again.",
-      "mobileTooOldGitHubReleases": "This host needs a newer Arca Mobile app. Update Arca Mobile from GitHub Releases, then try this host again.",
+      "mobileTooOldGitHubReleases": "This host needs a newer Arca Mobile app, but no Android installation package is available right now. Try this host again later or use Arca from Google Play.",
       "workspaceNeedsUpdateAppStore": "This host's mobile workspace needs a newer Arca Mobile app. Update Arca Mobile from the App Store, then try this host again.",
       "workspaceNeedsUpdateGooglePlay": "This host's mobile workspace needs a newer Arca Mobile app. Update Arca Mobile from Google Play, then try this host again.",
-      "workspaceNeedsUpdateGitHubReleases": "This host's mobile workspace needs a newer Arca Mobile app. Update Arca Mobile from GitHub Releases, then try this host again.",
+      "workspaceNeedsUpdateGitHubReleases": "This host's mobile workspace needs a newer Arca Mobile app, but no Android installation package is available right now. Try this host again later or use Arca from Google Play.",
       "openAppStore": "Open App Store",
       "openGooglePlay": "Open Google Play",
       "openGitHubReleases": "Open GitHub Releases",

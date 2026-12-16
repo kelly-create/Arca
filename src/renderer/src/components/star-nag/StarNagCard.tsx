@@ -2,14 +2,14 @@ import { Suspense, useEffect, useState } from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import type { StarNagMode } from './StarNagCardBody'
 
-const ORCA_REPO_URL = 'https://github.com/stablyai/orca'
+const ARCA_REPO_URL = 'https://github.com/kelly-create/Arca'
 
 const LazyStarNagCardBody = lazyWithRetry(
   () => import('./StarNagCardBody').then((module) => ({ default: module.StarNagCardBody })),
   { reloadKey: 'star-nag-card-body' }
 )
 
-const openOrcaRepoUrl = (): Promise<void> => window.api.shell.openUrl(ORCA_REPO_URL)
+const openArcaRepoUrl = (): Promise<void> => window.api.shell.openUrl(ARCA_REPO_URL)
 
 /** Main owns visibility thresholds and GitHub checks. Keep the card until explicit action; nonterminal exits persist a cooldown. */
 export function StarNagCard(): React.JSX.Element | null {
@@ -49,7 +49,7 @@ export function StarNagCard(): React.JSX.Element | null {
         onSetMode={setMode}
         onSetBusy={setBusy}
         onSetVisible={setVisible}
-        openRepoUrl={openOrcaRepoUrl}
+        openRepoUrl={openArcaRepoUrl}
       />
     </Suspense>
   )

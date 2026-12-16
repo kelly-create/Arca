@@ -17,7 +17,6 @@ import { getTerminalWindowsAdministratorSearchEntry } from './terminal-windows-s
 import { MANAGE_SESSIONS_SECTION_ID } from '../session-management/open-terminal-manage-sessions'
 import { useTranslate } from '@/i18n/use-translate'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { appStoreActions } from '@/store/actions'
 
 export function TerminalWindowsAdministratorSection(): React.JSX.Element {
@@ -200,17 +199,7 @@ export function TerminalWindowsAdministratorSection(): React.JSX.Element {
                   {t('settings.terminal.windows.manualAdministratorSteps', 'Manual steps')}
                 </Button>
               ) : (
-                <Button
-                  variant="link-muted"
-                  size="inline"
-                  onClick={(event) =>
-                    openAppHttpLink('https://orca.dev/docs/terminal#windows-administrator-mode', {
-                      event
-                    })
-                  }
-                >
-                  {t('settings.terminal.windows.administratorDocumentation', 'Read the guide')}
-                </Button>
+                null
               )
             }
           >

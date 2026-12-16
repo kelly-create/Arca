@@ -1,4 +1,4 @@
-import { arcaFeatures, isDesktopUpdatesEnabled } from '../../../../../shared/arca-features'
+import { isDesktopUpdatesEnabled } from '../../../../../shared/arca-features'
 import React from 'react'
 import {
   BookOpen,
@@ -13,7 +13,6 @@ import {
   ScrollText
 } from 'lucide-react'
 import logo from '../../../../../../resources/logo.svg'
-import { DiscordIcon } from '../../icons/DiscordIcon'
 import { useAppStore } from '@/store/index'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { showOnboardingFromRenderer } from '../../onboarding/show-onboarding-event'
@@ -27,24 +26,15 @@ import { openHelpLink } from './help-link-open'
 import type { HelpMenuDividers, SetupMilestones } from './help-menu-controller'
 import { appStoreActions } from '@/store/actions'
 
-const DOCS_URL = 'https://orca.dev/docs'
-const CHANGELOG_URL = 'https://orca.dev/changelog'
-const GITHUB_URL = 'https://github.com/stablyai/orca'
-const DISCORD_URL = 'https://discord.gg/fzjDKHxv8Q'
-const X_URL = 'https://x.com/orca_build'
+const DOCS_URL = 'https://github.com/kelly-create/Arca#readme'
+const CHANGELOG_URL = 'https://github.com/kelly-create/Arca/releases'
+const FEEDBACK_URL = 'https://github.com/kelly-create/Arca/issues'
+const GITHUB_URL = 'https://github.com/kelly-create/Arca'
 const NO_UPDATE_CHECK_MODIFIERS = {
   altKey: false,
   ctrlKey: false,
   metaKey: false,
   shiftKey: false
-}
-
-function XIcon(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-3.5 fill-current">
-      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-    </svg>
-  )
 }
 
 function ExternalMenuItem({
@@ -108,14 +98,12 @@ export function HelpMenuItems({
   dividers,
   isRestartingOrca,
   onRestartOrca,
-  onOpenFeedback,
   lastShowOnboardingAtRef
 }: {
   milestones: SetupMilestones | null
   dividers: HelpMenuDividers
   isRestartingOrca: boolean
   onRestartOrca: () => void
-  onOpenFeedback: () => void
   lastShowOnboardingAtRef: React.RefObject<number>
 }): React.JSX.Element {
   const t = useTranslate()
@@ -164,10 +152,11 @@ export function HelpMenuItems({
         {t('auto.components.sidebar.SidebarSettingsHelpMenu.e565171a7c', 'Keyboard Shortcuts')}
       </DropdownMenuItem>
       {innerSeparator}
-      <DropdownMenuItem onSelect={onOpenFeedback}>
-        <MessageSquareText className="size-3.5" />
-        {t('auto.components.sidebar.SidebarSettingsHelpMenu.4cf5b868d7', 'Send Feedback')}
-      </DropdownMenuItem>
+      <ExternalMenuItem
+        label={t('auto.components.sidebar.SidebarSettingsHelpMenu.4cf5b868d7', 'Send Feedback')}
+        url={FEEDBACK_URL}
+        icon={<MessageSquareText className="size-3.5" />}
+      />
       {milestones ? <MilestonesMenuItemContent milestones={milestones} /> : null}
       <DropdownMenuItem
         className="whitespace-nowrap"
@@ -187,28 +176,11 @@ export function HelpMenuItems({
         url={CHANGELOG_URL}
         icon={<ScrollText className="size-3.5" />}
       />
-      {arcaFeatures.promotions ? (
-        <>
-          {' '}
-          {innerSeparator}
-          <ExternalMenuItem
-            label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5687ab246a', 'GitHub')}
-            url={GITHUB_URL}
-            icon={<Github className="size-3.5" />}
-          />
-          <DropdownMenuItem onSelect={() => openHelpLink(DISCORD_URL)}>
-            <DiscordIcon className="size-3.5" />
-            {t('auto.components.sidebar.SidebarSettingsHelpMenu.eb9884e55b', 'Discord')}
-            <ExternalLink className="ml-auto size-3 text-muted-foreground" />
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => openHelpLink(X_URL)}>
-            <XIcon />
-            {t('auto.components.sidebar.SidebarSettingsHelpMenu.c4f8e1b72a', 'X')}
-            <ExternalLink className="ml-auto size-3 text-muted-foreground" />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-        </>
-      ) : null}
+      <ExternalMenuItem
+        label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5687ab246a', 'GitHub')}
+        url={GITHUB_URL}
+        icon={<Github className="size-3.5" />}
+      />
       {isDesktopUpdatesEnabled() ? (
         <>
           {' '}

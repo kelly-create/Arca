@@ -268,8 +268,8 @@
     "download": {
       "title": "Die neue Arca-App holen",
       "description": "Diese App funktioniert weiterhin, aber Updates und Sicherheitskorrekturen kommen jetzt über die neue App. Der Wechsel dauert nur ein paar Minuten.",
-      "installTitle": "Die neue App herunterladen",
-      "installDescription": "Wenn dein Smartphone fragt, erlaube deinem Browser, Apps zu installieren.",
+      "installTitle": "Android-Paket nicht verfügbar",
+      "installDescription": "Derzeit ist kein Android-Installationspaket verfügbar. Nutze diese Version weiter; wir erinnern dich in einer Woche.",
       "download": "Herunterladen",
       "keepThisVersion": "Diese Version behalten",
       "keepThisVersionNote": "Dir entgehen Sicherheitskorrekturen. Wir erinnern dich in einer Woche."
@@ -1936,7 +1936,7 @@
       "getVersion": "Arca {{version}} herunterladen",
       "mobileTooOldAppStore": "Dieser Host benötigt eine neuere Version von Arca Mobile. Arca Mobile über den App Store aktualisieren und dann erneut mit diesem Host verbinden.",
       "mobileTooOldGooglePlay": "Dieser Host benötigt eine neuere Version von Arca Mobile. Arca Mobile über Google Play aktualisieren und dann erneut mit diesem Host verbinden.",
-      "mobileTooOldGitHubReleases": "Dieser Host benötigt eine neuere Version von Arca Mobile. Arca Mobile über GitHub Releases aktualisieren und dann erneut mit diesem Host verbinden.",
+      "mobileTooOldGitHubReleases": "Dieser Host benötigt eine neuere Version von Arca Mobile, aber derzeit ist kein Android-Installationspaket verfügbar. Versuche es später erneut oder nutze Arca aus Google Play.",
       "openAppStore": "App Store öffnen",
       "openGooglePlay": "Google Play öffnen",
       "openGitHubReleases": "GitHub Releases öffnen",
@@ -1948,7 +1948,7 @@
       "updateRecoveryNote": "Bereits aktualisiert? Zu „Hosts“ zurückkehren und die Verbindung erneuern. Wenn diese Meldung weiterhin erscheint, diesen Host entfernen und erneut koppeln.",
       "workspaceNeedsUpdateAppStore": "Der mobile Arbeitsbereich dieses Hosts benötigt eine neuere Version von Arca Mobile. Arca Mobile über den App Store aktualisieren und dann erneut mit diesem Host verbinden.",
       "workspaceNeedsUpdateGooglePlay": "Der mobile Arbeitsbereich dieses Hosts benötigt eine neuere Version von Arca Mobile. Arca Mobile über Google Play aktualisieren und dann erneut mit diesem Host verbinden.",
-      "workspaceNeedsUpdateGitHubReleases": "Der mobile Arbeitsbereich dieses Hosts benötigt eine neuere Version von Arca Mobile. Arca Mobile über GitHub Releases aktualisieren und dann erneut mit diesem Host verbinden."
+      "workspaceNeedsUpdateGitHubReleases": "Der mobile Arbeitsbereich dieses Hosts benötigt eine neuere Version von Arca Mobile, aber derzeit ist kein Android-Installationspaket verfügbar. Versuche es später erneut oder nutze Arca aus Google Play."
     },
     "richMarkdownEditor": {
       "imageUrl": "Bild-URL",

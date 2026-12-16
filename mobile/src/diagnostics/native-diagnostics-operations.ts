@@ -13,7 +13,11 @@ import {
   formatConnectionLogHistory
 } from './connection-diagnostics-report'
 import { NATIVE_APP_LOG_ID } from './native-render-log'
-import { submitConnectionDiagnostics } from './connection-diagnostics-submission'
+import {
+  CONNECTION_DIAGNOSTICS_DISABLED_ERROR,
+  submitConnectionDiagnostics
+} from './connection-diagnostics-submission'
+import { arcaFeatures } from '../../../src/shared/arca-features'
 import type { DiagnosticsDeviceOperations } from './diagnostics-device-operations'
 import { BRIDGE_PROTOCOL_VERSION } from '../mobile-web-shell/bridge/protocol/bridge-frame-fields'
 import {
@@ -96,6 +100,11 @@ export function createNativeDiagnosticsOperations(
         })
       }
     },
-    submit: submitConnectionDiagnostics
+    async submit(submission) {
+      if (!arcaFeatures.dataCollection) {
+        return { ok: false, error: CONNECTION_DIAGNOSTICS_DISABLED_ERROR }
+      }
+      return submitConnectionDiagnostics(submission)
+    }
   }
 }

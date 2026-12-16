@@ -12,6 +12,7 @@ import { appStoreUpdateSource } from './app-store-update-source'
 import { createAppUpdateChecker, type AppUpdateState } from './app-update-checker'
 import type { AppUpdateSource } from './app-update-source'
 import {
+  ANDROID_APK_RELEASE_CHANNEL_AVAILABLE,
   ANDROID_RELEASE_TAG_PREFIX,
   createGithubReleaseUpdateSource,
   RETIRED_ANDROID_RELEASE_TAG_PREFIX
@@ -31,7 +32,7 @@ export const isGooglePlayInstall =
 /** The channel that installed this binary. */
 function resolveAppUpdateSource(): AppUpdateSource | null {
   if (Platform.OS === 'android') {
-    if (isGooglePlayInstall) {
+    if (isGooglePlayInstall || !ANDROID_APK_RELEASE_CHANNEL_AVAILABLE) {
       return null
     }
     return createGithubReleaseUpdateSource(

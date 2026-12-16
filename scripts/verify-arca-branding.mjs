@@ -623,6 +623,211 @@ for (const rule of SOURCE_ALLOWANCE_RULES) {
   record(entryName, rule.count)
 }
 
+// 9b. Renderer UI, native app menu, and mobile app must not point at Orca's external
+// properties (orca.dev, onorca.dev, stablyai/orca, Discord, or X). Matching is
+// case-insensitive with strict host/path boundaries (so ORCA.DEV is caught while
+// names such as orca-plugins are not). Share placeholders and legacy recognition
+// constants are allowed only by exact file/line and expected occurrence counts.
+const UI_EXTERNAL_LINK_PATTERN = /(?<![A-Za-z0-9_.-])(?:(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)\.)*(?:orca|onorca)\.dev(?![A-Za-z0-9_.-])(?:\/[^\s"'`<>)]*)?|(?<![A-Za-z0-9_-])stablyai\/orca(?![A-Za-z0-9_-])|(?<![A-Za-z0-9_.-])(?:www\.)?discord\.gg\/fzjDKHxv8Q(?![A-Za-z0-9_-])|(?<![A-Za-z0-9_.-])(?:www\.)?x\.com\/orca_build(?![A-Za-z0-9_-])/gi
+const UI_EXTERNAL_LINK_ALLOWLIST = [
+  {
+    file: 'src/renderer/src/components/bots/sharing/BotShareReceiveFlow.tsx',
+    text: "'https://app.orca.dev/bots/share/…'",
+    expected: 1,
+    rationale: 'bot share-link input placeholder for the cloud share protocol'
+  },
+  {
+    file: 'src/renderer/src/components/skills/SkillsPage.tsx',
+    text: 'setInstallLink(`https://app.orca.dev/skills/share/${pendingSkillShareId}`)',
+    expected: 1,
+    rationale: 'skill share-link install URL for the cloud share protocol'
+  },
+  {
+    file: 'src/renderer/src/components/skills/installation/SkillInstallReviewContent.tsx',
+    text: "'https://app.orca.dev/skills/share/…'",
+    expected: 1,
+    rationale: 'skill share-link input placeholder for the cloud share protocol'
+  },
+  {
+    filePattern: /^src\/renderer\/src\/i18n\/locales\/[^/]+\.json$/,
+    text: '"66cff7a804": "https://app.orca.dev/skills/share/…",',
+    expected: 11,
+    rationale: 'localized skill share-link input placeholder (i18n key frozen)'
+  },
+  {
+    filePattern: /^src\/renderer\/src\/i18n\/locales\/[^/]+\.json$/,
+    text: '"linkPlaceholder": "https://app.orca.dev/bots/share/…"',
+    expected: 11,
+    rationale: 'localized bot share-link input placeholder (i18n key frozen)'
+  },
+  {
+    file: 'mobile/src/bots/sharing/MobileBotSharePasteLink.tsx',
+    text: "placeholder={t('bots.share.receive.linkPlaceholder', 'https://app.orca.dev/bots/share/…')}",
+    expected: 1,
+    rationale: 'mobile bot share-link input placeholder for the cloud share protocol'
+  },
+  {
+    filePattern: /^mobile\/src\/i18n\/locales\/[^/]+\.json$/,
+    text: '"linkPlaceholder": "https://app.orca.dev/bots/share/…",',
+    expected: 11,
+    rationale: 'localized mobile bot share-link input placeholder (i18n key frozen)'
+  },
+  {
+    file: 'mobile/src/diagnostics/connection-diagnostics-submission.ts',
+    text: "const CONNECTION_DIAGNOSTICS_ENDPOINT = 'https://orca.dev/v1/feedback'",
+    expected: 1,
+    rationale: 'guarded mobile diagnostics endpoint: submitConnectionDiagnostics returns disabled before fetch when arcaFeatures.dataCollection is false'
+  },
+  {
+    file: 'mobile/src/pairing/pairing-scan-error-message.ts',
+    text: "case 'https://orca.dev':",
+    expected: 1,
+    rationale: 'legacy install-QR recognition only; not an outbound UI link'
+  },
+  {
+    file: 'mobile/src/pairing/pairing-scan-error-message.ts',
+    text: "case 'https://www.orca.dev':",
+    expected: 1,
+    rationale: 'legacy install-QR recognition only; not an outbound UI link'
+  },
+  {
+    file: 'mobile/src/pairing/pairing-scan-error-message.ts',
+    text: "case 'https://www.onorca.dev':",
+    expected: 1,
+    rationale: 'legacy install-QR recognition only; not an outbound UI link'
+  },
+  {
+    file: 'mobile/src/pairing/pairing-scan-error-message.ts',
+    text: "case 'https://onorca.dev':",
+    expected: 1,
+    rationale: 'legacy install-QR recognition only; not an outbound UI link'
+  },
+  {
+    file: 'mobile/src/transport/connection/mobile-endpoint-supervisor-test-fakes.ts',
+    text: "directorUrl: 'https://relay.onorca.dev',",
+    expected: 1,
+    rationale: 'test-only fake relay endpoint; never rendered as a UI link'
+  },
+  {
+    file: 'mobile/src/transport/connection/mobile-endpoint-supervisor-test-fakes.ts',
+    text: "cellUrl: 'https://relay-c1.onorca.dev',",
+    expected: 1,
+    rationale: 'test-only fake relay endpoint; never rendered as a UI link'
+  }
+]
+for (const rule of UI_EXTERNAL_LINK_ALLOWLIST) {
+  rule.count = 0
+}
+
+let uiExternalLinkFiles = 0
+for (const dir of ['src/renderer/src', 'src/main/menu', 'mobile/src']) {
+  const files = walkFiles(dir, {
+    exts: new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json']),
+    skipDirs: ['node_modules', '__fixtures__', '__snapshots__', '__goldens__', 'fixtures', 'testing'],
+    skipFile: (rel, name) =>
+      /\.(test|spec|fixture|fixtures|stories)\./.test(name) ||
+      /(?:^|[-.])test-fixtures?\./.test(name) ||
+      /[-_]fixtures?[-_.]/.test(name)
+  })
+  for (const rel of files) {
+    uiExternalLinkFiles++
+    const lines = fs.readFileSync(path.join(repoRoot, rel), 'utf8').split(/\r?\n/)
+    lines.forEach((line, index) => {
+      const trimmed = line.trimStart()
+      if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*') || trimmed.startsWith('<!--')) return
+      const normalized = line.trim()
+      for (const rule of UI_EXTERNAL_LINK_ALLOWLIST) {
+        if (rule.file ? rule.file !== rel : !rule.filePattern.test(rel)) continue
+        if (normalized !== rule.text) continue
+        rule.count++
+        return
+      }
+      UI_EXTERNAL_LINK_PATTERN.lastIndex = 0
+      if (UI_EXTERNAL_LINK_PATTERN.test(line)) {
+        addError('ui-external-link', rel, `line ${index + 1}: Orca external link remains: ${line.trim().slice(0, 140)}`)
+      }
+    })
+  }
+}
+for (const rule of UI_EXTERNAL_LINK_ALLOWLIST) {
+  if (rule.count !== rule.expected) {
+    addError(
+      'ui-external-link-policy',
+      rule.file ?? String(rule.filePattern),
+      `expected exactly ${rule.expected} occurrence(s) of ${rule.text}, found ${rule.count} (${rule.rationale})`
+    )
+  }
+}
+
+// 9c. Outbound feedback submissions to orca.dev/v1/feedback are disabled in Arca
+// builds. Any raw endpoint reference in app code must be an exact allowlisted
+// constant whose callers stay behind arcaFeatures.dataCollection.
+const FEEDBACK_ENDPOINT_PATTERN = /(?<![A-Za-z0-9_.-])(?:(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)\.)*orca\.dev\/v1\/feedback(?![A-Za-z0-9_.-])/i
+const FEEDBACK_ENDPOINT_ALLOWLIST = [
+  {
+    file: 'src/main/ipc/feedback/feedback-request.ts',
+    text: "export const FEEDBACK_API_URL = 'https://orca.dev/v1/feedback'",
+    expected: 1,
+    rationale: 'main feedback endpoint, guarded by submitFeedback dataCollection check'
+  },
+  {
+    file: 'mobile/src/diagnostics/connection-diagnostics-submission.ts',
+    text: "const CONNECTION_DIAGNOSTICS_ENDPOINT = 'https://orca.dev/v1/feedback'",
+    expected: 1,
+    rationale: 'mobile diagnostics endpoint, guarded before fetch by submitConnectionDiagnostics dataCollection check'
+  }
+]
+for (const rule of FEEDBACK_ENDPOINT_ALLOWLIST) {
+  rule.count = 0
+}
+
+for (const dir of ['src', 'mobile/src']) {
+  const files = walkFiles(dir, {
+    exts: new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json']),
+    skipDirs: ['node_modules', '__fixtures__', '__snapshots__', '__goldens__', 'fixtures', 'testing'],
+    skipFile: (rel, name) =>
+      /\.(test|spec|fixture|fixtures|stories)\./.test(name) ||
+      /(?:^|[-.])test-fixtures?\./.test(name) ||
+      /[-_]fixtures?[-_.]/.test(name)
+  })
+  for (const rel of files) {
+    const lines = fs.readFileSync(path.join(repoRoot, rel), 'utf8').split(/\r?\n/)
+    lines.forEach((line, index) => {
+      const trimmed = line.trimStart()
+      if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*') || trimmed.startsWith('<!--')) return
+      FEEDBACK_ENDPOINT_PATTERN.lastIndex = 0
+      if (!FEEDBACK_ENDPOINT_PATTERN.test(line)) return
+      const normalized = line.trim()
+      for (const rule of FEEDBACK_ENDPOINT_ALLOWLIST) {
+        if (rule.file !== rel || normalized !== rule.text) continue
+        rule.count++
+        return
+      }
+      addError('feedback-endpoint', rel, `line ${index + 1}: disallowed orca.dev/v1/feedback endpoint reference: ${line.trim().slice(0, 140)}`)
+    })
+  }
+}
+for (const rule of FEEDBACK_ENDPOINT_ALLOWLIST) {
+  if (rule.count !== rule.expected) {
+    addError(
+      'feedback-endpoint-policy',
+      rule.file,
+      `expected exactly ${rule.expected} occurrence(s) of ${rule.text}, found ${rule.count} (${rule.rationale})`
+    )
+  }
+}
+
+expectIncludes(
+  'src/main/ipc/feedback/feedback.ts',
+  'if (!arcaFeatures.dataCollection) {',
+  'feedback submission must remain guarded by arcaFeatures.dataCollection'
+)
+expectIncludes(
+  'mobile/src/diagnostics/connection-diagnostics-submission.ts',
+  'if (!arcaFeatures.dataCollection) {',
+  'mobile diagnostics submission must remain guarded by arcaFeatures.dataCollection'
+)
+
 // 10. Cross-file legacy compatibility checks.
 const installLockTs = readUtf8('src/shared/remote-runtime/serve-supervisor/serve-bundle-coordination.ts')
 const installLockNsh = readUtf8('config/nsis/orca-process-check.nsh')
@@ -697,7 +902,7 @@ if (!isGitCheckout) {
   translationBaseline = 'en baseline (HEAD^ unavailable)'
 }
 console.log(
-  `[verify-arca-branding] checked ${orderedLocaleFiles.length} language pack(s), ${nulScanned} tracked text file(s) for NUL bytes, translation keys (${translationBaseline}), and ${errors.length} issue(s)`
+  `[verify-arca-branding] checked ${orderedLocaleFiles.length} language pack(s), ${nulScanned} tracked text file(s) for NUL bytes, ${uiExternalLinkFiles} UI source file(s) for Orca external links, translation keys (${translationBaseline}), and ${errors.length} issue(s)`
 )
 console.log(`[verify-arca-branding] allowed technical identifiers: ${whitelistSummary || '(none encountered)'}`)
 if (errors.length > 0) {

@@ -8423,7 +8423,7 @@
         "share": {
           "card": {
             "utils": {
-              "19f4b4dc75": "github.com/stablyai/orca",
+              "19f4b4dc75": "github.com/kelly-create/Arca",
               "d864fc5f98": "вывод",
               "5d66fdd7c2": "ввод",
               "7080aeaebb": "Рассуждения",
@@ -35999,7 +35999,7 @@
     "suggestionInstall": "Установить",
     "suggestionUse": "Использовать",
     "browseOnline": "Обзор",
-    "browseOnlineLabel": "Просмотреть переводы сообщества на orca.dev (откроется в браузере)"
+    "browseOnlineLabel": "Просмотреть переводы сообщества (откроется в браузере)"
   },
   "agentCliUpdate": {
     "managedStatus": "Управляется",

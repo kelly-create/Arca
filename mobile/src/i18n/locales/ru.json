@@ -282,8 +282,8 @@
     "download": {
       "title": "Новое приложение Arca",
       "description": "Это приложение продолжит работать, но обновления и исправления безопасности теперь выходят в новом приложении. Переход займёт несколько минут.",
-      "installTitle": "Скачайте новое приложение",
-      "installDescription": "Если телефон спросит, разрешите браузеру устанавливать приложения.",
+      "installTitle": "Пакет Android недоступен",
+      "installDescription": "Сейчас пакет для установки на Android недоступен. Продолжайте пользоваться этой версией; мы напомним через неделю.",
       "download": "Скачать",
       "keepThisVersion": "Оставить эту версию",
       "keepThisVersionNote": "Вы не будете получать исправления безопасности. Мы напомним через неделю."
@@ -2042,7 +2042,7 @@
       "getVersion": "Скачать Arca {{version}}",
       "mobileTooOldAppStore": "Для работы с Arca на этом сервере нужна более новая версия Arca Mobile. Обновите Arca Mobile через App Store, затем снова подключитесь к этому серверу.",
       "mobileTooOldGooglePlay": "Для работы с Arca на этом сервере нужна более новая версия Arca Mobile. Обновите Arca Mobile через Google Play, затем снова подключитесь к этому серверу.",
-      "mobileTooOldGitHubReleases": "Для работы с Arca на этом сервере нужна более новая версия Arca Mobile. Обновите Arca Mobile через GitHub Releases, затем снова подключитесь к этому серверу.",
+      "mobileTooOldGitHubReleases": "Для этого сервера нужна более новая версия Arca Mobile, но сейчас пакет для установки на Android недоступен. Попробуйте снова подключиться к этому серверу позже или используйте Arca из Google Play.",
       "openAppStore": "Открыть App Store",
       "openGooglePlay": "Открыть Google Play",
       "openGitHubReleases": "Открыть GitHub Releases",
@@ -2054,7 +2054,7 @@
       "updateRecoveryNote": "Уже обновили? Вернитесь в раздел «Серверы» и обновите подключение. Если сообщение не исчезнет, удалите этот сервер и выполните сопряжение заново.",
       "workspaceNeedsUpdateAppStore": "Для мобильного рабочего пространства этого сервера нужна более новая версия Arca Mobile. Обновите Arca Mobile через App Store, затем снова подключитесь к этому серверу.",
       "workspaceNeedsUpdateGooglePlay": "Для мобильного рабочего пространства этого сервера нужна более новая версия Arca Mobile. Обновите Arca Mobile через Google Play, затем снова подключитесь к этому серверу.",
-      "workspaceNeedsUpdateGitHubReleases": "Для мобильного рабочего пространства этого сервера нужна более новая версия Arca Mobile. Обновите Arca Mobile через GitHub Releases, затем снова подключитесь к этому серверу."
+      "workspaceNeedsUpdateGitHubReleases": "Для мобильного рабочего пространства этого сервера нужна более новая версия Arca Mobile, но сейчас пакет для установки на Android недоступен. Попробуйте снова подключиться к этому серверу позже или используйте Arca из Google Play."
     },
     "richMarkdownEditor": {
       "imageUrl": "URL изображения",

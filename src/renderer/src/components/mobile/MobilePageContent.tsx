@@ -30,7 +30,6 @@ type MobilePageContentProps = {
   installQrUrl: string | null
   loadNetworkInterfaces: () => void
   networkInterfaces: PairingNetworkInterface[]
-  openAndroidInstallGuide: () => void
   openInstallUrl: () => void
   pairAnotherDevice: () => void
   pairLoading: boolean
@@ -77,7 +76,6 @@ export function MobilePageContent({
   installQrUrl,
   loadNetworkInterfaces,
   networkInterfaces,
-  openAndroidInstallGuide,
   openInstallUrl,
   pairAnotherDevice,
   pairLoading,
@@ -130,7 +128,6 @@ export function MobilePageContent({
               onPlatformChange={setPlatform}
               installQrUrl={installQrUrl}
               installCopy={getInstallCopy(platform, t)}
-              onOpenAndroidInstallGuide={openAndroidInstallGuide}
               onOpenInstallUrl={openInstallUrl}
               onCopyInstallUrl={copyInstallUrl}
               pairQrDataUrl={pairQrDataUrl}

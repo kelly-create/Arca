@@ -5,7 +5,6 @@ import {
   LifeBuoy,
   MessageSquare,
   Mic,
-  Shield,
   SunMoon,
   Terminal,
   Wrench
@@ -84,18 +83,11 @@ export function mobileSettingsMenuGroups({
         onPress: () => push('/about')
       },
       {
-        id: 'privacyPolicy',
-        label: t('settings.menuScreen.privacyPolicy', 'Privacy policy'),
-        icon: Shield,
-        external: true,
-        onPress: () => openExternal('https://orca.dev/privacy')
-      },
-      {
         id: 'support',
         label: t('settings.menuScreen.support', 'Support'),
         icon: LifeBuoy,
         external: true,
-        onPress: () => openExternal('https://github.com/stablyai/orca/issues')
+        onPress: () => openExternal('https://github.com/kelly-create/Arca/issues')
       }
     ]
   ]

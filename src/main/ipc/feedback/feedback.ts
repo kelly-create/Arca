@@ -1,3 +1,4 @@
+import { arcaFeatures } from '../../../shared/arca-features'
 import os from 'node:os'
 import { app, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
@@ -174,6 +175,9 @@ async function submitFeedbackWithDiagnosticBundle(
 export async function submitFeedback(
   args: InternalFeedbackSubmitArgs
 ): Promise<FeedbackSubmitResult> {
+  if (!arcaFeatures.dataCollection) {
+    return { ok: false, status: null, error: 'Feedback submission is disabled in Arca builds.' }
+  }
   // Ignore discarded crash-lane images instead of rejecting over unused attachments.
   if (args.submissionType !== 'crash' && args.images !== undefined) {
     const imageError = validateFeedbackImages(args.images)

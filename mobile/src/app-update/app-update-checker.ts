@@ -129,6 +129,10 @@ export function createAppUpdateChecker(deps: AppUpdateCheckerDeps) {
     const timeout = deps.setTimer(() => controller.abort(), APP_UPDATE_CHECK_TIMEOUT_MS)
     try {
       const result = await Promise.race([source.check(installed, controller.signal), timedOut])
+      if (result.kind === 'unavailable') {
+        schedule(deps.now() + APP_UPDATE_RETRY_INTERVAL_MS)
+        return 'failed'
+      }
       const checkedAt = deps.now()
       const latest =
         result.kind === 'available' ? { version: result.version, url: result.url } : null

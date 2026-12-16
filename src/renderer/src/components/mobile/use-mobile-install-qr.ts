@@ -20,14 +20,16 @@ export function useMobileInstallQr(
 
   // Generate only during the flow and hide stale platform images while their replacement renders.
   useEffect(() => {
-    if (stage !== 'flow') {
+    const copy = getInstallCopy(platform)
+    if (stage !== 'flow' || !copy) {
+      setInstallQrUrl(null)
       return
     }
     setInstallQrUrl(null)
     let cancelled = false
     void (async () => {
       try {
-        const dataUrl = await renderQrDataUrl(getInstallCopy(platform).url)
+        const dataUrl = await renderQrDataUrl(copy.url)
         if (!cancelled) {
           setInstallQrUrl(dataUrl)
         }

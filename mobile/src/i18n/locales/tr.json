@@ -268,8 +268,8 @@
     "download": {
       "title": "Yeni Arca uygulamasını edinin",
       "description": "Bu uygulama çalışmaya devam ediyor, ancak güncellemeler ve güvenlik düzeltmeleri artık yeni uygulama üzerinden geliyor. Geçiş birkaç dakika sürer.",
-      "installTitle": "Yeni uygulamayı indirin",
-      "installDescription": "Telefonunuz sorarsa tarayıcınızın uygulama yüklemesine izin verin.",
+      "installTitle": "Android paketi kullanılamıyor",
+      "installDescription": "Şu anda Android kurulum paketi mevcut değil. Bu sürümü kullanmaya devam edin; bir hafta sonra size hatırlatacağız.",
       "download": "İndir",
       "keepThisVersion": "Bu sürümü koru",
       "keepThisVersionNote": "Güvenlik düzeltmelerini kaçıracaksınız. Size bir hafta sonra hatırlatacağız."
@@ -1936,7 +1936,7 @@
       "getVersion": "Arca {{version}} Sürümünü İndir",
       "mobileTooOldAppStore": "Bu sunucu, Arca Mobile'ın daha yeni bir sürümünü gerektiriyor. Arca Mobile'ı App Store üzerinden güncelleyin, ardından bu sunucuya bağlanmayı tekrar deneyin.",
       "mobileTooOldGooglePlay": "Bu sunucu, Arca Mobile'ın daha yeni bir sürümünü gerektiriyor. Arca Mobile'ı Google Play üzerinden güncelleyin, ardından bu sunucuya bağlanmayı tekrar deneyin.",
-      "mobileTooOldGitHubReleases": "Bu sunucu, Arca Mobile'ın daha yeni bir sürümünü gerektiriyor. Arca Mobile'ı GitHub Releases üzerinden güncelleyin, ardından bu sunucuya bağlanmayı tekrar deneyin.",
+      "mobileTooOldGitHubReleases": "Bu sunucu, Arca Mobile'ın daha yeni bir sürümünü gerektiriyor ancak şu anda Android kurulum paketi mevcut değil. Bu sunucuya daha sonra tekrar bağlanmayı deneyin veya Arca'yı Google Play üzerinden kullanın.",
       "openAppStore": "App Store'u Aç",
       "openGooglePlay": "Google Play'i Aç",
       "openGitHubReleases": "GitHub Releases Sayfasını Aç",
@@ -1948,7 +1948,7 @@
       "updateRecoveryNote": "Zaten güncellediniz mi? Sunucular bölümüne dönüp bağlantıyı yenileyin. Bu mesaj görünmeye devam ederse bu sunucuyu kaldırıp yeniden eşleştirin.",
       "workspaceNeedsUpdateAppStore": "Bu sunucunun mobil çalışma alanı, Arca Mobile'ın daha yeni bir sürümünü gerektiriyor. Arca Mobile'ı App Store üzerinden güncelleyin, ardından bu sunucuya bağlanmayı tekrar deneyin.",
       "workspaceNeedsUpdateGooglePlay": "Bu sunucunun mobil çalışma alanı, Arca Mobile'ın daha yeni bir sürümünü gerektiriyor. Arca Mobile'ı Google Play üzerinden güncelleyin, ardından bu sunucuya bağlanmayı tekrar deneyin.",
-      "workspaceNeedsUpdateGitHubReleases": "Bu sunucunun mobil çalışma alanı, Arca Mobile'ın daha yeni bir sürümünü gerektiriyor. Arca Mobile'ı GitHub Releases üzerinden güncelleyin, ardından bu sunucuya bağlanmayı tekrar deneyin."
+      "workspaceNeedsUpdateGitHubReleases": "Bu sunucunun mobil çalışma alanı, Arca Mobile'ın daha yeni bir sürümünü gerektiriyor ancak şu anda Android kurulum paketi mevcut değil. Bu sunucuya daha sonra tekrar bağlanmayı deneyin veya Arca'yı Google Play üzerinden kullanın."
     },
     "richMarkdownEditor": {
       "imageUrl": "Görsel URL'si",

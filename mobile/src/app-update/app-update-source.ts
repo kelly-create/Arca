@@ -7,6 +7,8 @@ import {
 export type AppUpdateCheckResult =
   | { kind: 'available'; version: string; url: string }
   | { kind: 'current' }
+  /** The install channel has no published target to check; never treated as up to date. */
+  | { kind: 'unavailable' }
 
 /** One install channel. Rejects when the channel could not be asked; never retries itself. */
 export type AppUpdateSource = {

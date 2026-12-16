@@ -4,17 +4,6 @@ import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
-import type * as SidebarFeedbackDialogModule from '../sidebar-feedback/SidebarFeedbackDialog'
-
-// Keep feedback off the boot graph; menu warming and selection share the same lazy module entry.
-const loadSidebarFeedbackDialog = (): Promise<typeof SidebarFeedbackDialogModule> =>
-  import('../sidebar-feedback/SidebarFeedbackDialog')
-
-const SidebarFeedbackDialog = lazyWithRetry(
-  () => loadSidebarFeedbackDialog().then((module) => ({ default: module.SidebarFeedbackDialog })),
-  { reloadKey: 'sidebar-feedback-dialog' }
-)
-
 const LazyHelpMenuItems = lazyWithRetry(
   () => import('./HelpMenuItems').then((module) => ({ default: module.HelpMenuItems })),
   { reloadKey: 'help-menu-items' }
@@ -42,7 +31,7 @@ export function MilestonesMenuItem({
   )
 }
 
-/** Help's menu rows and feedback dialog, so the same Help can open from its own button or as a More submenu. */
+/** Help's menu rows, so the same Help can open from its own button or as a More submenu. */
 export type HelpMenuController = {
   items: React.ReactNode
   dialog: React.ReactNode
@@ -56,9 +45,6 @@ export function useHelpMenuController(
   milestones: SetupMilestones | null,
   dividers: HelpMenuDividers = 'default'
 ): HelpMenuController {
-  const [feedbackOpen, setFeedbackOpen] = useState(false)
-  // Retain the mounted dialog through its closing animation.
-  const [feedbackDialogMounted, setFeedbackDialogMounted] = useState(false)
   const t = useTranslate()
   const [isRestartingOrca, setIsRestartingOrca] = useState(false)
   const lastShowOnboardingAtRef = React.useRef(0)
@@ -83,17 +69,7 @@ export function useHelpMenuController(
     })
   }
 
-  const handleMenuOpenChange = (open: boolean): void => {
-    if (open) {
-      // Warm while users read the menu so feedback is loaded before selection.
-      void loadSidebarFeedbackDialog().catch(() => {})
-    }
-  }
-
-  const handleOpenFeedback = (): void => {
-    setFeedbackDialogMounted(true)
-    setFeedbackOpen(true)
-  }
+  const handleMenuOpenChange = (_open: boolean): void => {}
 
   return {
     items: (
@@ -103,20 +79,11 @@ export function useHelpMenuController(
           dividers={dividers}
           isRestartingOrca={isRestartingOrca}
           onRestartOrca={handleRestartOrca}
-          onOpenFeedback={handleOpenFeedback}
           lastShowOnboardingAtRef={lastShowOnboardingAtRef}
         />
       </React.Suspense>
     ),
-    dialog: (
-      <>
-        {feedbackDialogMounted ? (
-          <React.Suspense fallback={null}>
-            <SidebarFeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
-          </React.Suspense>
-        ) : null}
-      </>
-    ),
+    dialog: null,
     handleMenuOpenChange
   }
 }

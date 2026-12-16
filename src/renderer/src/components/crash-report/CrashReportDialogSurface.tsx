@@ -20,6 +20,7 @@ import {
 } from '../../../../shared/crash-reporting/crash-reporting'
 import type { CrashReportDiagnosticBundle } from '../../../../shared/crash-reporting/crash-reporting-diagnostic-bundle'
 import type { GitHubViewer } from '../../../../shared/github/pull-requests/pull-request-types'
+import { arcaFeatures } from '../../../../shared/arca-features'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import {
   CRASH_REPORT_SUBMIT_FAILURE_TOAST_ID,
@@ -52,6 +53,7 @@ export function CrashReportDialogSurface({
 }: CrashReportDialogSurfaceProps): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
+  const feedbackEnabled = arcaFeatures.dataCollection
   const mountedRef = useMountedRef()
   const [notes, setNotes] = useState('')
   const [includeDiagnosticLogs, setIncludeDiagnosticLogs] = useState(true)
@@ -131,6 +133,9 @@ export function CrashReportDialogSurface({
   }
 
   const handleSubmit = async (): Promise<void> => {
+    if (!feedbackEnabled) {
+      return
+    }
     setSubmitting(true)
     try {
       const result = await window.api.crashReports.submit({
@@ -200,10 +205,17 @@ export function CrashReportDialogSurface({
       <DialogContent size="form" busy={submitting}>
         <DialogHeader>
           <DialogTitle>{getDialogTitle(report, t)}</DialogTitle>
-          <DialogDescription>{getDialogDescription(report, t)}</DialogDescription>
+          <DialogDescription>
+            {feedbackEnabled
+              ? getDialogDescription(report, t)
+              : t(
+                  'crashReport.copyDetailsHint',
+                  'Copy the diagnostic details below and share them manually.'
+                )}
+          </DialogDescription>
         </DialogHeader>
 
-        {report ? null : (
+        {report || !feedbackEnabled ? null : (
           <p className="text-[13px] text-muted-foreground">
             {loading
               ? t(
@@ -238,23 +250,25 @@ export function CrashReportDialogSurface({
             </div>
           ) : null}
         </div>
-        <div className="flex items-start gap-2">
-          <Checkbox
-            id="crash-report-attach-diagnostics"
-            checked={includeDiagnosticLogs}
-            onCheckedChange={(checked) => setIncludeDiagnosticLogs(checked === true)}
-            disabled={submitting}
-            className="mt-0.5"
-          />
-          <Label htmlFor="crash-report-attach-diagnostics" variant="dialog">
-            {isFreezeReport
-              ? t(
-                  'crashReport.freeze.includeRedacted',
-                  'Include the saved freeze report and recent logs (redacted)'
-                )
-              : t('crashReport.includeRecentLogsRedacted', 'Include recent logs (redacted)')}
-          </Label>
-        </div>
+        {feedbackEnabled ? (
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id="crash-report-attach-diagnostics"
+              checked={includeDiagnosticLogs}
+              onCheckedChange={(checked) => setIncludeDiagnosticLogs(checked === true)}
+              disabled={submitting}
+              className="mt-0.5"
+            />
+            <Label htmlFor="crash-report-attach-diagnostics" variant="dialog">
+              {isFreezeReport
+                ? t(
+                    'crashReport.freeze.includeRedacted',
+                    'Include the saved freeze report and recent logs (redacted)'
+                  )
+                : t('crashReport.includeRecentLogsRedacted', 'Include recent logs (redacted)')}
+            </Label>
+          </div>
+        ) : null}
         {report ? (
           <DialogDisclosure label={t('crashReport.details', 'Details')} variant="code">
             <div className="text-foreground">{formatSummary(report, t)}</div>
@@ -287,12 +301,18 @@ export function CrashReportDialogSurface({
             </Button>
           }
         >
-          <DialogCancel>{t('crashReport.dontSend', 'Don’t send')}</DialogCancel>
-          <Button type="button" size="sm" onClick={handleSubmit} disabled={loading || submitting}>
-            {submitting
-              ? t('crashReport.sending', 'Sending…')
-              : t('crashReport.sendReport', 'Send report')}
-          </Button>
+          <DialogCancel>
+            {feedbackEnabled
+              ? t('crashReport.dontSend', 'Don’t send')
+              : t('common.close', 'Close')}
+          </DialogCancel>
+          {feedbackEnabled ? (
+            <Button type="button" size="sm" onClick={handleSubmit} disabled={loading || submitting}>
+              {submitting
+                ? t('crashReport.sending', 'Sending…')
+                : t('crashReport.sendReport', 'Send report')}
+            </Button>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

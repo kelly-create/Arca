@@ -16,6 +16,7 @@ import type {
 } from './connection/connection-log-types'
 import type { ConnectionState } from '../transport/connection/connection-state'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { arcaFeatures } from '../../../src/shared/arca-features'
 
 export function ConnectionDiagnosticsScreen({
   device,
@@ -71,7 +72,13 @@ export function ConnectionDiagnosticsScreen({
   }, [device, hostId, writeClipboard])
 
   const sendDiagnostics = useCallback(async () => {
-    if (!device || !hostId || !submissionKey || submissionState === 'sending') {
+    if (
+      !arcaFeatures.dataCollection ||
+      !device ||
+      !hostId ||
+      !submissionKey ||
+      submissionState === 'sending'
+    ) {
       return
     }
     const startedKey = submissionKey
