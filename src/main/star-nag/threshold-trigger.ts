@@ -1,4 +1,5 @@
 import { STAR_NAG_INITIAL_THRESHOLD } from '../../shared/feature-education/star-nag/star-nag-threshold'
+import { arcaFeatures } from '../../shared/arca-features'
 import type { Store } from '../persistence/loading-store/store'
 import type { StatsCollector } from '../stats/collector'
 
@@ -23,11 +24,15 @@ export function ensureStarNagBaseline(store: Store, stats: StatsCollector): void
 }
 
 export function shouldShowStarNagThresholdPrompt(input: ThresholdPromptInput): boolean {
-  if (input.promptVisible || input.evaluating) {
+  if (!arcaFeatures.promotions || input.promptVisible || input.evaluating) {
     return false
   }
   const ui = input.store.getUI()
-  if (ui.starNagCompleted || input.isCooldownActive(ui.starNagDeferredUntil)) {
+  if (
+    ui.starNagCompleted ||
+    ui.onboardingSettled === false ||
+    input.isCooldownActive(ui.starNagDeferredUntil)
+  ) {
     return false
   }
   if (ui.starNagBaselineAgents == null) {

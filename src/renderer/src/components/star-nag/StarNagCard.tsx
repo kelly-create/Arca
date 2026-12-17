@@ -1,15 +1,17 @@
 import { Suspense, useEffect, useState } from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { useAppStoreFieldsWhen } from '@/store/use-app-store-keys'
+import { selectProactiveSurfaceBusy } from '@/store/onboarding/onboarding-settled-gate'
+import { arcaFeatures } from '../../../../shared/arca-features'
 import type { StarNagMode } from './StarNagCardBody'
-
-const ARCA_REPO_URL = 'https://github.com/kelly-create/Arca'
 
 const LazyStarNagCardBody = lazyWithRetry(
   () => import('./StarNagCardBody').then((module) => ({ default: module.StarNagCardBody })),
   { reloadKey: 'star-nag-card-body' }
 )
 
-const openArcaRepoUrl = (): Promise<void> => window.api.shell.openUrl(ARCA_REPO_URL)
+const openArcaRepoUrl = (): Promise<void> =>
+  window.api.shell.openUrl(`https://github.com/${arcaFeatures.arcaUpdateRepo}`)
 
 /** Main owns visibility thresholds and GitHub checks. Keep the card until explicit action; nonterminal exits persist a cooldown. */
 export function StarNagCard(): React.JSX.Element | null {
@@ -19,11 +21,6 @@ export function StarNagCard(): React.JSX.Element | null {
 
   useEffect(() => {
     const unsubscribeShow = window.api.starNag.onShow((payload) => {
-      if (payload?.surface && payload.surface !== 'card') {
-        setBusy(false)
-        setVisible(false)
-        return
-      }
       setMode(payload?.mode === 'web' ? 'web' : 'gh')
       setVisible(true)
     })
@@ -37,7 +34,14 @@ export function StarNagCard(): React.JSX.Element | null {
     }
   }, [])
 
-  if (!visible) {
+  // Threshold prompts can arrive independently of the agent completion observer.
+  const blocked = useAppStoreFieldsWhen(
+    visible,
+    ['activeContextualTourId', 'activeModal', 'contextualToursOnboardingVisible'],
+    selectProactiveSurfaceBusy,
+    false
+  )
+  if (!visible || (blocked && !busy)) {
     return null
   }
 

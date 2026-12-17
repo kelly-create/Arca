@@ -9,7 +9,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/co
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { useOrcaCloudSignedOut } from './orca-cloud-signed-out'
 import { appStoreActions } from '@/store/actions'
@@ -30,9 +30,14 @@ function useSignInThen(
   onSignInStart?: (attempt: Promise<void>) => void
 ): { start: () => void; busy: boolean } {
   const connect = appStoreActions.connectCurrentOrcaProfile
-  const signingIn = useAppStore((state) => Boolean(state.orcaProfileSignInProgress))
+  const signingIn = useAppStoreKey('orcaProfileSignInProgress', (orcaProfileSignInProgress) =>
+    Boolean(orcaProfileSignInProgress)
+  )
   const [pending, setPending] = useState(false)
   const start = (): void => {
+    if (!arcaFeatures.orcaLogin) {
+      return
+    }
     const attempt = whileBusy(setPending, async () => {
       if ((await connect())?.status === 'connected') {
         await onSignedIn?.()
@@ -220,7 +225,9 @@ export function OrcaCloudSignInLine({
   className?: string
 }): React.JSX.Element | null {
   const { start, busy } = useSignInThen(onSignedIn)
-  const waiting = useAppStore((state) => Boolean(state.orcaProfileSignInProgress?.link))
+  const waiting = useAppStoreKey('orcaProfileSignInProgress', (orcaProfileSignInProgress) =>
+    Boolean(orcaProfileSignInProgress?.link)
+  )
   if (!arcaFeatures.orcaLogin) {
     return null
   }

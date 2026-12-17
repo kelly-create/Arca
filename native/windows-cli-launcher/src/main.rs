@@ -14,6 +14,7 @@
 //! writes `orca-launcher.cfg` beside it; that file selects the server mode.
 
 use std::env;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{exit, Command};
@@ -76,7 +77,6 @@ fn main() {
         "NODE_REPL_EXTERNAL_MODULE",
         "ORCA_NODE_REPL_EXTERNAL_MODULE",
     );
-    env::set_var("ELECTRON_RUN_AS_NODE", "1");
     env::set_var("ORCA_WINDOWS_PACKAGED_CLI_LAUNCHER", "1");
     let requested_command = env::var("ORCA_CLI_COMMAND").unwrap_or_default();
     env::set_var(
@@ -88,6 +88,20 @@ fn main() {
         },
     );
 
+    if let Some(bun_aot_path) =
+        resolve_desktop_bun_aot_runtime(&electron_path, resources_directory)
+    {
+        for name in ["ELECTRON_RUN_AS_NODE", "BUN_BE_BUN", "BUN_OPTIONS"] {
+            env::remove_var(name);
+        }
+        run_cli_with_prefix(
+            &bun_aot_path,
+            &[OsString::from("--orca-internal-child")],
+            Path::new("cli"),
+        );
+    }
+
+    env::set_var("ELECTRON_RUN_AS_NODE", "1");
     run_cli(&electron_path, &cli_path)
 }
 
@@ -100,6 +114,129 @@ fn find_electron_executable(app_directory: &Path) -> Option<PathBuf> {
         let candidate = app_directory.join(name);
         candidate.is_file().then_some(candidate)
     })
+}
+
+fn should_use_electron_only_cli() -> bool {
+    let mut args = env::args_os().skip(1);
+    let Some(first) = args.next() else {
+        return false;
+    };
+    let Some(first_str) = first.to_str() else {
+        return false;
+    };
+    let electron_only_head =
+        matches!(first_str, "open" | "serve" | "profile") || first_str.starts_with('-');
+    if !electron_only_head {
+        return false;
+    }
+    args.next().is_some() || !matches!(first_str, "--version" | "-v" | "--help")
+}
+
+fn read_packaged_version(package_json_path: &Path) -> Option<String> {
+    let contents = fs::read_to_string(package_json_path).ok()?;
+    for line in contents.lines() {
+        let Some((_, after_key)) = line.split_once("\"version\"") else {
+            continue;
+        };
+        let after_colon = after_key.trim_start().strip_prefix(':')?.trim_start();
+        let rest = after_colon.strip_prefix('"')?;
+        let end = rest.find('"')?;
+        let version = &rest[..end];
+        if !version.is_empty()
+            && !version.contains("..")
+            && version
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'+' | b'-'))
+        {
+            return Some(version.to_string());
+        }
+        return None;
+    }
+    None
+}
+
+/// Map the selected packaged desktop executable to its own product user-data directory.
+/// Never let an Arca.exe installation read legacy Orca.exe user data (or vice versa).
+fn desktop_product_user_data_dir_name(electron_executable: &Path) -> Option<&'static str> {
+    let file_name = electron_executable.file_name()?.to_str()?;
+    if file_name.eq_ignore_ascii_case("Arca.exe") {
+        Some("Arca")
+    } else if file_name.eq_ignore_ascii_case("Orca.exe") {
+        Some("Orca")
+    } else {
+        None
+    }
+}
+
+fn desktop_bun_aot_user_data_candidates(
+    electron_executable: &Path,
+    custom_user_data_path: Option<&OsStr>,
+    appdata: Option<&OsStr>,
+) -> Vec<PathBuf> {
+    let Some(product_user_data_dir) = desktop_product_user_data_dir_name(electron_executable) else {
+        return Vec::new();
+    };
+    let mut candidates = Vec::new();
+    if let Some(custom) = custom_user_data_path.filter(|value| !value.is_empty()) {
+        candidates.push(Path::new(custom).to_path_buf());
+    }
+    if let Some(base) = appdata.filter(|value| !value.is_empty()) {
+        candidates.push(Path::new(base).join(product_user_data_dir));
+    }
+    candidates
+}
+
+fn resolve_desktop_bun_aot_runtime(
+    electron_executable: &Path,
+    resources_directory: &Path,
+) -> Option<PathBuf> {
+    if env::var_os("ORCA_DISABLE_BUN_AOT_RUNTIME").as_deref() == Some(OsStr::new("1"))
+        || should_use_electron_only_cli()
+    {
+        return None;
+    }
+    let custom_user_data_path = env::var_os("ORCA_USER_DATA_PATH");
+    let appdata = env::var_os("APPDATA");
+    resolve_desktop_bun_aot_runtime_from_context(
+        electron_executable,
+        resources_directory,
+        custom_user_data_path.as_deref(),
+        appdata.as_deref(),
+    )
+}
+
+fn resolve_desktop_bun_aot_runtime_from_context(
+    electron_executable: &Path,
+    resources_directory: &Path,
+    custom_user_data_path: Option<&OsStr>,
+    appdata: Option<&OsStr>,
+) -> Option<PathBuf> {
+    let roots: Vec<PathBuf> = desktop_bun_aot_user_data_candidates(
+        electron_executable,
+        custom_user_data_path,
+        appdata,
+    )
+    .into_iter()
+    .map(|path| path.join("runtime").join("bun-aot"))
+    .filter(|root| root.is_dir())
+    .collect();
+    if roots.is_empty() {
+        return None;
+    }
+    let version = read_packaged_version(
+        &resources_directory
+            .join("app.asar.unpacked")
+            .join("out")
+            .join("package.json"),
+    )?;
+    for root in roots {
+        let aot_dir = root.join(&version);
+        let runtime = aot_dir.join("orca-runtime.exe");
+        if aot_dir.join(".cli-enabled").is_file() && runtime.is_file() {
+            return Some(runtime);
+        }
+    }
+    None
 }
 
 /// The server mode: the pinned Node runs the active slot's CLI under the
@@ -143,7 +280,7 @@ fn run_server_cli(config_path: &Path) -> ! {
         env::remove_var("BUN_BE_BUN");
         run_cli_with_prefix(
             &node_path,
-            &[std::ffi::OsString::from("--orca-internal-child")],
+            &[OsString::from("--orca-internal-child")],
             Path::new("cli"),
         )
     } else if runtime_kind == Some("bun-compiled") {
@@ -163,11 +300,11 @@ fn run_server_cli(config_path: &Path) -> ! {
                 ));
             }
         }
-        let mut config_flag = std::ffi::OsString::from("--config=");
+        let mut config_flag = OsString::from("--config=");
         config_flag.push(empty_config.as_os_str());
         run_cli_with_prefix(
             &node_path,
-            &[config_flag, std::ffi::OsString::from("--no-env-file")],
+            &[config_flag, OsString::from("--no-env-file")],
             &cli_path,
         )
     } else {
@@ -197,7 +334,7 @@ fn run_cli(program: &Path, cli_path: &Path) -> ! {
     run_cli_with_prefix(program, &[], cli_path)
 }
 
-fn run_cli_with_prefix(program: &Path, prefix_args: &[std::ffi::OsString], cli_path: &Path) -> ! {
+fn run_cli_with_prefix(program: &Path, prefix_args: &[OsString], cli_path: &Path) -> ! {
     // Each argument stays its own argv entry, so a body holding newlines reaches
     // the CLI intact.
     let mut command = Command::new(program);
@@ -243,6 +380,25 @@ mod tests {
         dir
     }
 
+    fn write_packaged_version(resources: &Path, version: &str) {
+        let out = resources.join("app.asar.unpacked").join("out");
+        fs::create_dir_all(&out).expect("create packaged out dir");
+        fs::write(
+            out.join("package.json"),
+            format!("{{\n  \"version\": \"{version}\"\n}}\n"),
+        )
+        .expect("write packaged version");
+    }
+
+    fn write_bun_aot_runtime(user_data: &Path, version: &str) -> PathBuf {
+        let aot_dir = user_data.join("runtime").join("bun-aot").join(version);
+        fs::create_dir_all(&aot_dir).expect("create bun-aot dir");
+        let runtime = aot_dir.join("orca-runtime.exe");
+        fs::write(&runtime, b"runtime").expect("write runtime");
+        fs::write(aot_dir.join(".cli-enabled"), b"1\n").expect("write cli-enabled marker");
+        runtime
+    }
+
     #[test]
     fn prefers_arca_executable_when_both_exist() {
         let dir = scratch_dir("both");
@@ -265,5 +421,83 @@ mod tests {
         let dir = scratch_dir("missing");
         assert_eq!(find_electron_executable(&dir), None);
         fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn arca_executable_ignores_legacy_orca_bun_aot_when_its_own_is_disabled() {
+        let root = scratch_dir("side-by-side-disabled");
+        let appdata = root.join("AppData");
+        let resources = root.join("resources");
+        let custom = root.join("custom-user-data");
+        write_packaged_version(&resources, "1.4.311");
+        fs::create_dir_all(&custom).expect("create custom user data dir");
+        // Orca has a ready same-version runtime; Arca has the runtime binary but no .cli-enabled marker.
+        write_bun_aot_runtime(&appdata.join("Orca"), "1.4.311");
+        let arca_aot_dir = appdata
+            .join("Arca")
+            .join("runtime")
+            .join("bun-aot")
+            .join("1.4.311");
+        fs::create_dir_all(&arca_aot_dir).expect("create arca aot dir");
+        fs::write(arca_aot_dir.join("orca-runtime.exe"), b"runtime").expect("write arca runtime");
+
+        let arca_exe = root.join("Arca.exe");
+        assert_eq!(
+            resolve_desktop_bun_aot_runtime_from_context(
+                &arca_exe,
+                &resources,
+                None,
+                Some(appdata.as_os_str()),
+            ),
+            None
+        );
+        assert_eq!(
+            resolve_desktop_bun_aot_runtime_from_context(
+                &arca_exe,
+                &resources,
+                Some(custom.as_os_str()),
+                Some(appdata.as_os_str()),
+            ),
+            None
+        );
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn arca_executable_uses_its_own_bun_aot_when_enabled() {
+        let root = scratch_dir("side-by-side-arca");
+        let appdata = root.join("AppData");
+        let resources = root.join("resources");
+        write_packaged_version(&resources, "1.4.311");
+        let arca_runtime = write_bun_aot_runtime(&appdata.join("Arca"), "1.4.311");
+        write_bun_aot_runtime(&appdata.join("Orca"), "1.4.311");
+
+        let resolved = resolve_desktop_bun_aot_runtime_from_context(
+            &root.join("Arca.exe"),
+            &resources,
+            None,
+            Some(appdata.as_os_str()),
+        );
+        assert_eq!(resolved, Some(arca_runtime));
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn legacy_orca_executable_reads_only_the_orca_user_data_dir() {
+        let root = scratch_dir("legacy-orca-aot");
+        let appdata = root.join("AppData");
+        let resources = root.join("resources");
+        write_packaged_version(&resources, "1.4.311");
+        let orca_runtime = write_bun_aot_runtime(&appdata.join("Orca"), "1.4.311");
+        write_bun_aot_runtime(&appdata.join("Arca"), "1.4.311");
+
+        let resolved = resolve_desktop_bun_aot_runtime_from_context(
+            &root.join("Orca.exe"),
+            &resources,
+            None,
+            Some(appdata.as_os_str()),
+        );
+        assert_eq!(resolved, Some(orca_runtime));
+        fs::remove_dir_all(root).ok();
     }
 }

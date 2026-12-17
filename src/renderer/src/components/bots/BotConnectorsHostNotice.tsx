@@ -17,7 +17,7 @@ import {
   type BotHostSignInView
 } from '@/lib/bot-host-orca-account'
 import { useBotHostHas, useBotHostVerified } from '@/lib/bot-host-status'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { BOTS_CONNECTORS_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import { botHasConnector, type Bot } from '../../../../shared/bot-types'
 import { botLinkOwners } from '../../../../shared/bot-link-owners'
@@ -226,7 +226,10 @@ export function useServerNoticeState(
   const connector = useBotHostConnectorStatus(hostId)
   const hasSetup = useBotHostHas(hostId, BOTS_CONNECTORS_RUNTIME_CAPABILITY)
   const hasConnectorSetup = useBotHostVerified(hostId) ? hasSetup : null
-  const ownCloud = useAppStore((state) => state.orcaProfileAuthStatus?.cloud ?? null)
+  const ownCloud = useAppStoreKey(
+    'orcaProfileAuthStatus',
+    (orcaProfileAuthStatus) => orcaProfileAuthStatus?.cloud ?? null
+  )
   const own = ownCloud ? { userId: ownCloud.userId, email: ownCloud.email } : null
   const state = botHostNoticeState({
     account,

@@ -1,19 +1,18 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { Blocks, Download } from 'lucide-react'
-import { DiscordIcon, GithubIcon, XIcon } from '@/components/icons/BrandIcons'
+import { DiscordIcon, GithubIcon } from '@/components/icons/BrandIcons'
 import { DocsMobileSiteMenu } from '@/components/layout/DocsMobileSiteMenu'
 import { cn } from '@/lib/class-names'
 import pluginsLinkStyles from './plugins-link.module.css'
 import siteChrome from './site-chrome.json'
 
-// Chrome links are shared via `./site-chrome.json` with
-// `stablyai/orca-marketing-website/src/components/layout/site-chrome.json`.
+// Chrome links are shared via `./site-chrome.json`.
 const SITE_ORIGIN = siteChrome.brand.siteOrigin
 
 async function getGithubStars(): Promise<number | undefined> {
   try {
-    const response = await fetch('https://api.github.com/repos/stablyai/orca', {
+    const response = await fetch('https://api.github.com/repos/kelly-create/Arca', {
       headers: { Accept: 'application/vnd.github+json' },
       next: { revalidate: 3600 }
     })
@@ -47,7 +46,7 @@ export async function DocsHeader() {
             href={SITE_ORIGIN}
             className="flex items-center gap-2.5 text-white transition-opacity hover:opacity-80"
           >
-            <Image src="/docs/logo.svg" alt="" width={32} height={32} priority />
+            <Image src="/docs/logo.svg" alt="" width={32} height={32} preload />
             <span className="text-[15px] font-semibold tracking-[-0.02em]">Arca</span>
           </a>
 
@@ -87,16 +86,7 @@ export async function DocsHeader() {
               <DiscordIcon className="size-4" />
             </a>
             <a
-              href="https://x.com/orca_build"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Follow Arca on X"
-              className="flex size-8 items-center justify-center rounded-md text-white/60 transition-colors hover:bg-white/[0.05] hover:text-white"
-            >
-              <XIcon className="size-3.5" />
-            </a>
-            <a
-              href="https://github.com/stablyai/orca"
+              href="https://github.com/kelly-create/Arca"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-white/90 transition-colors hover:bg-white/[0.05] hover:text-white"

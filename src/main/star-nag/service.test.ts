@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IpcMainInvokeEvent } from 'electron'
 import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-state-types'
 import type { IpcHandleListener } from '../ipc/lazy-ipc-handle-group'
@@ -16,11 +16,13 @@ const mocks = vi.hoisted(() => {
     mainWin: MockWindow | null
     checkOrcaStarred: ReturnType<typeof vi.fn<() => Promise<boolean | null>>>
     runStarNagDirectStarAttempt: ReturnType<typeof vi.fn<() => Promise<boolean>>>
+    track: ReturnType<typeof vi.fn<(...args: unknown[]) => void>>
   } = {
     windows: [],
     mainWin: null,
     checkOrcaStarred: vi.fn<() => Promise<boolean | null>>(async () => null),
-    runStarNagDirectStarAttempt: vi.fn<() => Promise<boolean>>(async () => true)
+    runStarNagDirectStarAttempt: vi.fn<() => Promise<boolean>>(async () => true),
+    track: vi.fn<(...args: unknown[]) => void>()
   }
   return state
 })
@@ -34,7 +36,9 @@ vi.mock('electron', () => ({
 }))
 
 vi.mock('../window/app-window-registry', () => ({
-  mainWindow: () => mocks.mainWin
+  mainWindow: () => mocks.mainWin,
+  fullAppWindows: () => mocks.windows.map((win) => ({ webContentsId: win.webContents.id })),
+  isAppWindowRendererCrashed: () => false
 }))
 
 vi.mock('../github/client/fetch/orca-star', () => ({
@@ -46,10 +50,16 @@ vi.mock('./direct-star-attempt', () => ({
 }))
 
 vi.mock('../telemetry/client', () => ({
-  track: vi.fn()
+  track: (...args: unknown[]) => mocks.track(...args)
 }))
 
 import { StarNagService } from './service'
+import { shouldShowStarNagThresholdPrompt } from './threshold-trigger'
+import { arcaFeatures } from '../../shared/arca-features'
+
+afterEach(() => {
+  arcaFeatures.promotions = false
+})
 
 function makeWindow(id: number) {
   return {
@@ -66,14 +76,19 @@ function makeEvent(senderId: number): IpcMainInvokeEvent {
   return { sender: { id: senderId } } as unknown as IpcMainInvokeEvent
 }
 
-function createHarness() {
+function createHarness(initialUI: Partial<PersistedUIState> = {}) {
   let ui: Partial<PersistedUIState> = {
     starNagCompleted: false,
     starNagDeferredUntil: null,
     starNagNextThreshold: 5,
-    starNagBaselineAgents: 0
+    starNagBaselineAgents: 0,
+    ...initialUI
   }
   const storeDouble = {
+    getOnboardingProgress: () => ui,
+    saveStarNagCleanAgentRuns: (runs: number) => {
+      ui = { ...ui, starNagCleanAgentRuns: runs }
+    },
     getUI: () => {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: StarNagService only reads/writes starNag* UI fields.
       return ui as PersistedUIState
@@ -104,69 +119,24 @@ function createHarness() {
     }
     return await handler(makeEvent(senderId))
   }
-  return { invoke }
+  return { invoke, getUI: () => ui, service }
 }
 
 describe('StarNagService hide broadcasts', () => {
   beforeEach(() => {
+    arcaFeatures.promotions = true
     mocks.checkOrcaStarred.mockReset()
     mocks.runStarNagDirectStarAttempt.mockReset()
   })
 
-  it('excludes the initiating window on onboarding toast openWeb so success feedback stays visible', async () => {
+  it('broadcasts hide to every window for Later, Close, and ordinary card actions', async () => {
     const mainWin = makeWindow(1)
     const otherWin = makeWindow(2)
     mocks.mainWin = mainWin
     mocks.windows = [mainWin, otherWin]
-    mocks.checkOrcaStarred.mockResolvedValue(null)
     const { invoke } = createHarness()
 
-    await invoke('star-nag:onboardingCompleted', 1)
-    expect(mainWin.webContents.send).toHaveBeenCalledWith('star-nag:show', {
-      mode: 'web',
-      surface: 'toast'
-    })
-    mainWin.webContents.send.mockClear()
-    otherWin.webContents.send.mockClear()
-
-    await invoke('star-nag:openWeb', 1)
-
-    expect(mainWin.webContents.send).not.toHaveBeenCalledWith('star-nag:hide')
-    expect(otherWin.webContents.send).toHaveBeenCalledWith('star-nag:hide')
-  })
-
-  it('excludes the initiating window on onboarding toast direct star success while hiding other windows', async () => {
-    const mainWin = makeWindow(1)
-    const otherWin = makeWindow(2)
-    mocks.mainWin = mainWin
-    mocks.windows = [mainWin, otherWin]
-    mocks.checkOrcaStarred.mockResolvedValue(false)
-    mocks.runStarNagDirectStarAttempt.mockResolvedValue(true)
-    const { invoke } = createHarness()
-
-    await invoke('star-nag:onboardingCompleted', 1)
-    expect(mainWin.webContents.send).toHaveBeenCalledWith('star-nag:show', {
-      mode: 'gh',
-      surface: 'toast'
-    })
-    mainWin.webContents.send.mockClear()
-    otherWin.webContents.send.mockClear()
-
-    await expect(invoke('star-nag:starOrca', 1)).resolves.toBe(true)
-
-    expect(mainWin.webContents.send).not.toHaveBeenCalledWith('star-nag:hide')
-    expect(otherWin.webContents.send).toHaveBeenCalledWith('star-nag:hide')
-  })
-
-  it('still broadcasts hide to every window for Later, Close, and ordinary card actions', async () => {
-    const mainWin = makeWindow(1)
-    const otherWin = makeWindow(2)
-    mocks.mainWin = mainWin
-    mocks.windows = [mainWin, otherWin]
-    mocks.checkOrcaStarred.mockResolvedValue(false)
-    const { invoke } = createHarness()
-
-    await invoke('star-nag:onboardingCompleted', 1)
+    await invoke('star-nag:forceShow', 1)
     mainWin.webContents.send.mockClear()
     otherWin.webContents.send.mockClear()
     await invoke('star-nag:later', 1)
@@ -186,5 +156,165 @@ describe('StarNagService hide broadcasts', () => {
     await invoke('star-nag:dismiss', 1)
     expect(mainWin.webContents.send).toHaveBeenCalledWith('star-nag:hide')
     expect(otherWin.webContents.send).toHaveBeenCalledWith('star-nag:hide')
+  })
+})
+
+describe('StarNagService agent value moment', () => {
+  beforeEach(() => {
+    arcaFeatures.promotions = true
+    mocks.checkOrcaStarred.mockReset()
+    mocks.checkOrcaStarred.mockResolvedValue(false)
+    mocks.mainWin = makeWindow(1)
+    mocks.windows = [mocks.mainWin]
+  })
+
+  it('counts one copy per transition while the main window is closed and leaves the ask unspent', async () => {
+    const { invoke, getUI } = createHarness({ starNagCleanAgentRuns: 2 })
+    mocks.windows = [makeWindow(2), makeWindow(3)]
+    await invoke('star-nag:agentValueMoment', 2)
+    expect(getUI().starNagCleanAgentRuns).toBe(2)
+    mocks.mainWin = null
+    await invoke('star-nag:agentValueMoment', 3)
+    expect(getUI().starNagCleanAgentRuns).toBe(2)
+    await expect(invoke('star-nag:agentValueMoment', 2)).resolves.toEqual({ status: 'skipped' })
+    expect(getUI().starNagCleanAgentRuns).toBe(3)
+    expect(getUI().starNagAgentValueMomentAppVersion).toBeUndefined()
+    mocks.mainWin = makeWindow(4)
+    await expect(invoke('star-nag:agentValueMoment', 4)).resolves.toEqual({
+      status: 'ready',
+      mode: 'gh'
+    })
+  })
+
+  it('waits for three clean runs without spending the one-time ask', async () => {
+    const { invoke, getUI } = createHarness()
+
+    await expect(invoke('star-nag:agentValueMoment', 1)).resolves.toEqual({ status: 'waiting' })
+    await expect(invoke('star-nag:agentValueMoment', 1)).resolves.toEqual({ status: 'waiting' })
+    expect(getUI().starNagAgentValueMomentAppVersion).toBeUndefined()
+    await expect(invoke('star-nag:agentValueMoment', 1)).resolves.toEqual({
+      status: 'ready',
+      mode: 'gh'
+    })
+  })
+
+  it('counts runs before onboarding settles but asks only once settled', async () => {
+    const { invoke, getUI } = createHarness({ onboardingSettled: false, starNagCleanAgentRuns: 2 })
+
+    await expect(invoke('star-nag:agentValueMoment', 1)).resolves.toEqual({ status: 'skipped' })
+    expect(getUI().starNagCleanAgentRuns).toBe(3)
+    expect(getUI().starNagAgentValueMomentAppVersion).toBeUndefined()
+
+    const settled = createHarness({ ...getUI(), onboardingSettled: true })
+    await expect(settled.invoke('star-nag:agentValueMoment', 1)).resolves.toEqual({
+      status: 'ready',
+      mode: 'gh'
+    })
+  })
+
+  it('skips immediately without incrementing clean runs when already completed', async () => {
+    const { invoke, getUI } = createHarness({
+      starNagCompleted: true,
+      onboardingSettled: false
+    })
+
+    await expect(invoke('star-nag:agentValueMoment', 1)).resolves.toEqual({ status: 'skipped' })
+    expect(getUI().starNagCleanAgentRuns).toBeUndefined()
+    expect(getUI().starNagAgentValueMomentAppVersion).toBe('1.5.0')
+  })
+
+  it('delivers the prepared card on showAgentValueMoment and consumes the moment', async () => {
+    const { invoke, getUI } = createHarness({ onboardingSettled: true, starNagCleanAgentRuns: 2 })
+
+    await expect(invoke('star-nag:agentValueMoment', 1)).resolves.toEqual({
+      status: 'ready',
+      mode: 'gh'
+    })
+    expect(getUI().starNagAgentValueMomentAppVersion).toBeUndefined()
+
+    await invoke('star-nag:showAgentValueMoment', 1)
+    expect(mocks.mainWin?.webContents.send).toHaveBeenCalledWith('star-nag:show', { mode: 'gh' })
+    expect(getUI().starNagAgentValueMomentAppVersion).toBe('1.5.0')
+  })
+
+  it('returns busy rather than skipped when another star-nag evaluation is already running', async () => {
+    const firstCheck = Promise.withResolvers<boolean | null>()
+    mocks.checkOrcaStarred.mockReturnValueOnce(firstCheck.promise)
+    const { invoke, getUI } = createHarness({ onboardingSettled: true, starNagCleanAgentRuns: 2 })
+
+    const first = invoke('star-nag:agentValueMoment', 1)
+    await expect(invoke('star-nag:agentValueMoment', 1)).resolves.toEqual({ status: 'busy' })
+    expect(getUI().starNagAgentValueMomentAppVersion).toBeUndefined()
+
+    firstCheck.resolve(false)
+    await expect(first).resolves.toEqual({ status: 'ready', mode: 'gh' })
+  })
+
+  it('suppresses threshold prompts while onboarding has not settled', () => {
+    const unsettled = createHarness({ onboardingSettled: false })
+    const makeInput = (ui: Partial<PersistedUIState>) => {
+      const storeDouble = {
+        getUI: () => {
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: threshold check reads starNag* and onboardingSettled fields.
+          return ui as PersistedUIState
+        },
+        updateUI: () => {}
+      }
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal Store double for threshold check.
+      const store = storeDouble as unknown as Store
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal StatsCollector double for threshold check.
+      const stats = { getTotalAgentsSpawned: () => 10 } as unknown as StatsCollector
+      return {
+        store,
+        stats,
+        total: 10,
+        promptVisible: false,
+        evaluating: false,
+        isCooldownActive: () => false
+      }
+    }
+    expect(shouldShowStarNagThresholdPrompt(makeInput(unsettled.getUI()))).toBe(false)
+    expect(
+      shouldShowStarNagThresholdPrompt(makeInput({ ...unsettled.getUI(), onboardingSettled: true }))
+    ).toBe(true)
+  })
+})
+
+describe('StarNagService with promotions disabled (Arca default)', () => {
+  beforeEach(() => {
+    mocks.checkOrcaStarred.mockReset()
+    mocks.runStarNagDirectStarAttempt.mockReset()
+    mocks.track.mockReset()
+    const mainWin = makeWindow(1)
+    mocks.mainWin = mainWin
+    mocks.windows = [mainWin]
+    mainWin.webContents.send.mockClear()
+  })
+
+  it('does not show the card, record progress, or trigger network/star actions', async () => {
+    expect(arcaFeatures.promotions).toBe(false)
+    const { invoke, getUI, service } = createHarness({ starNagBaselineAgents: undefined })
+    service.start()
+
+    await expect(invoke('star-nag:agentValueMoment', 1)).resolves.toEqual({ status: 'skipped' })
+    await invoke('star-nag:showAgentValueMoment', 1)
+    await expect(invoke('star-nag:starOrca', 1)).resolves.toBe(false)
+    await invoke('star-nag:openWeb', 1)
+    await invoke('star-nag:forceShow', 1)
+    await invoke('star-nag:later', 1)
+    await invoke('star-nag:dismiss', 1)
+    await invoke('star-nag:watchRecorder', 1)
+
+    expect(getUI().starNagBaselineAgents).toBeUndefined()
+    expect(getUI().starNagCleanAgentRuns).toBeUndefined()
+    expect(getUI().starNagAgentValueMomentAppVersion).toBeUndefined()
+    expect(getUI().starNagNextThreshold).toBe(5)
+    expect(getUI().starNagDeferredUntil).toBeNull()
+    expect(getUI().starNagCompleted).toBe(false)
+    expect(mocks.mainWin?.webContents.send).not.toHaveBeenCalled()
+    expect(mocks.checkOrcaStarred).not.toHaveBeenCalled()
+    expect(mocks.runStarNagDirectStarAttempt).not.toHaveBeenCalled()
+    expect(mocks.track).not.toHaveBeenCalled()
+    service.stop()
   })
 })

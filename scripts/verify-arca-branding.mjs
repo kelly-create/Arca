@@ -28,6 +28,34 @@ function git(args, { buffer = false } = {}) {
 const gitHead = git(['rev-parse', '--verify', 'HEAD'])
 const isGitCheckout = typeof gitHead === 'string' && gitHead.trim().length > 0
 const parentRev = isGitCheckout ? git(['rev-parse', '--verify', 'HEAD^'])?.trim() ?? null : null
+const secondParentRev = isGitCheckout ? git(['rev-parse', '--verify', 'HEAD^2'])?.trim() ?? null : null
+
+function packageVersionAtRev(rev) {
+  const raw = git(['show', `${rev}:package.json`])
+  if (raw === null) return null
+  try {
+    const version = JSON.parse(raw).version
+    return typeof version === 'string' ? version : null
+  } catch {
+    return null
+  }
+}
+
+function workingPackageVersion() {
+  try {
+    const version = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version
+    return typeof version === 'string' ? version : null
+  } catch {
+    return null
+  }
+}
+
+const headPackageVersion = workingPackageVersion()
+const parentPackageVersion = parentRev ? packageVersionAtRev(parentRev) : null
+const packageVersionChanged =
+  headPackageVersion !== null &&
+  parentPackageVersion !== null &&
+  headPackageVersion !== parentPackageVersion
 
 const WHITELIST_CATEGORIES = [
   ['orca-cli', /\borca-cli\b/g],
@@ -245,6 +273,72 @@ function describeKeyDiff(actual, baseline) {
   return parts.join('; ')
 }
 
+const PLURAL_SUFFIXES = ['zero', 'one', 'two', 'few', 'many', 'other']
+
+function pluralStem(key) {
+  for (const suffix of PLURAL_SUFFIXES) {
+    if (key.endsWith(`_${suffix}`)) {
+      return key.slice(0, -(suffix.length + 1))
+    }
+  }
+  return null
+}
+
+function brandSkeleton(key) {
+  return key.replace(/orca|arca/gi, '<brand>').toLowerCase()
+}
+
+function countBrandTokens(key) {
+  let orca = 0
+  let arca = 0
+  for (const match of key.matchAll(/orca|arca/gi)) {
+    if (match[0].toLowerCase() === 'orca') orca += 1
+    else arca += 1
+  }
+  return { orca, arca }
+}
+
+function isLocalePackPath(rel) {
+  if (rel === 'src/renderer/src/i18n/en-runtime-required.json') return true
+  return localeRoots.some(({ dir }) => rel.startsWith(`${dir}/`) && rel.endsWith('.json'))
+}
+
+function localePackFilesAtRev(rev) {
+  const output = git([
+    'ls-tree',
+    '-r',
+    '--name-only',
+    rev,
+    '--',
+    'src/renderer/src/i18n/en-runtime-required.json',
+    ...localeRoots.map(({ dir }) => dir)
+  ])
+  if (output === null) return null
+  return output
+    .split('\n')
+    .filter(Boolean)
+    .filter((rel) => isLocalePackPath(rel))
+    .sort()
+}
+
+const currentLocalePackFiles = new Set(
+  orderedLocaleFiles.filter((rel) => fs.existsSync(path.join(repoRoot, rel)))
+)
+
+function checkDeletedLocalePacks(rev, label) {
+  const previousFiles = localePackFilesAtRev(rev)
+  if (previousFiles === null) return
+  const deleted = previousFiles.filter((rel) => !currentLocalePackFiles.has(rel))
+  if (deleted.length > 0) {
+    addError('i18n', deleted[0], `locale pack file deleted compared to ${label}: ${deleted.join(', ')}`)
+  }
+}
+
+if (isGitCheckout && parentRev) {
+  checkDeletedLocalePacks(parentRev, 'HEAD^')
+  if (secondParentRev) checkDeletedLocalePacks(secondParentRev, 'HEAD^2')
+}
+
 const currentLocaleKeys = new Map()
 for (const rel of orderedLocaleFiles) {
   const abs = path.join(repoRoot, rel)
@@ -277,17 +371,117 @@ for (const rel of orderedLocaleFiles) {
       addError('i18n', rel, 'cannot resolve HEAD^; fetch at least two commits for translation key checks')
       continue
     }
-    const parentRaw = git(['show', `${parentRev}:${rel}`])
-    if (parentRaw !== null) {
-      try {
-        const parentKeys = [...flattenJson(JSON.parse(parentRaw)).keys()].sort()
-        if (!sameKeys(currentKeys, parentKeys)) {
-          addError('i18n', rel, `translation key structure drifted from HEAD^ (${describeKeyDiff(currentKeys, parentKeys)})`)
+    if (secondParentRev) {
+      // Real merge commits must preserve every upstream (HEAD^2) key and every Arca
+      // custom key (HEAD^ arca.*) exactly: no upstream drift, no silent Arca key loss.
+      const upstreamRaw = git(['show', `${secondParentRev}:${rel}`])
+      if (upstreamRaw !== null) {
+        try {
+          const upstreamKeys = [...flattenJson(JSON.parse(upstreamRaw)).keys()].sort()
+          const firstParentRaw = git(['show', `${parentRev}:${rel}`])
+          let firstParentArcaKeys = []
+          if (firstParentRaw !== null) {
+            try {
+              firstParentArcaKeys = [...flattenJson(JSON.parse(firstParentRaw)).keys()].filter(
+                (key) => key.startsWith('arca.')
+              )
+            } catch (error) {
+              addError('i18n', rel, `invalid parent JSON at HEAD^: ${error.message}`)
+            }
+          }
+          const expectedKeys = [...new Set([...upstreamKeys, ...firstParentArcaKeys])].sort()
+          if (!sameKeys(currentKeys, expectedKeys)) {
+            addError(
+              'i18n',
+              rel,
+              `translation key structure drifted from HEAD^2 upstream + HEAD^ arca.* (${describeKeyDiff(currentKeys, expectedKeys)})`
+            )
+          }
+        } catch (error) {
+          addError('i18n', rel, `invalid upstream JSON at HEAD^2: ${error.message}`)
         }
-      } catch (error) {
-        addError('i18n', rel, `invalid parent JSON at HEAD^: ${error.message}`)
+        continue
       }
-      continue
+    } else {
+      const parentRaw = git(['show', `${parentRev}:${rel}`])
+      if (parentRaw !== null) {
+        try {
+          const parentKeys = [...flattenJson(JSON.parse(parentRaw)).keys()].sort()
+          if (!packageVersionChanged) {
+            if (!sameKeys(currentKeys, parentKeys)) {
+              addError(
+                'i18n',
+                rel,
+                `translation key structure drifted from HEAD^ (${describeKeyDiff(currentKeys, parentKeys)})`
+              )
+            }
+          } else {
+            // Version bumps are upstream upgrades: allow upstream key additions/removals,
+            // but protect existing arca.* keys and reject full or partial orca -> arca renames.
+            const currentSet = new Set(currentKeys)
+            const parentSet = new Set(parentKeys)
+            const removed = parentKeys.filter((key) => !currentSet.has(key))
+            const added = currentKeys.filter((key) => !parentSet.has(key))
+            const missingArcaKeys = parentKeys.filter(
+              (key) => key.startsWith('arca.') && !currentSet.has(key)
+            )
+            if (missingArcaKeys.length > 0) {
+              addError(
+                'i18n',
+                rel,
+                `Arca locale keys deleted compared to HEAD^: ${missingArcaKeys.slice(0, 5).join(', ')}`
+              )
+            }
+            const removedBySkeleton = new Map()
+            for (const removedKey of removed) {
+              const skeleton = brandSkeleton(removedKey)
+              const list = removedBySkeleton.get(skeleton) ?? []
+              list.push(removedKey)
+              removedBySkeleton.set(skeleton, list)
+            }
+            for (const addedKey of added) {
+              const skeleton = brandSkeleton(addedKey)
+              for (const removedKey of removedBySkeleton.get(skeleton) ?? []) {
+                const removedTokens = countBrandTokens(removedKey)
+                const addedTokens = countBrandTokens(addedKey)
+                if (
+                  addedTokens.orca < removedTokens.orca ||
+                  addedTokens.arca > removedTokens.arca
+                ) {
+                  addError(
+                    'i18n',
+                    rel,
+                    `translation key looks rebranded from Orca to Arca: ${removedKey} -> ${addedKey}`
+                  )
+                  break
+                }
+              }
+            }
+            const root = localeRoots.find(({ dir }) => rel.startsWith(`${dir}/`))
+            if (root && rel !== root.en) {
+              const enKeys = currentLocaleKeys.get(root.en) ?? []
+              const enSet = new Set(enKeys)
+              for (const addedKey of added) {
+                if (enSet.has(addedKey)) continue
+                if (addedKey.startsWith('arca.')) continue
+                if (/arca/i.test(addedKey)) {
+                  addError('i18n', rel, `new locale key contains Arca rebranding: ${addedKey}`)
+                  continue
+                }
+                const stem = pluralStem(addedKey)
+                const pluralVariant =
+                  stem !== null && PLURAL_SUFFIXES.some((suffix) => enSet.has(`${stem}_${suffix}`))
+                if (!pluralVariant) {
+                  addError('i18n', rel, `new locale key is absent from en baseline: ${addedKey}`)
+                }
+              }
+            }
+          }
+        } catch (error) {
+          addError('i18n', rel, `invalid parent JSON at HEAD^: ${error.message}`)
+        }
+        continue
+      }
     }
     const root = localeRoots.find(({ dir }) => rel.startsWith(`${dir}/`))
     if (root && rel !== root.en) {
@@ -900,6 +1094,10 @@ if (!isGitCheckout) {
   translationBaseline = 'en baseline (no git checkout)'
 } else if (!parentRev) {
   translationBaseline = 'en baseline (HEAD^ unavailable)'
+} else if (secondParentRev) {
+  translationBaseline = 'HEAD^2 upstream with arca.* allowance (merge)'
+} else if (packageVersionChanged) {
+  translationBaseline = 'version-aware parent vs en baseline'
 }
 console.log(
   `[verify-arca-branding] checked ${orderedLocaleFiles.length} language pack(s), ${nulScanned} tracked text file(s) for NUL bytes, ${uiExternalLinkFiles} UI source file(s) for Orca external links, translation keys (${translationBaseline}), and ${errors.length} issue(s)`
