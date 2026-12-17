@@ -155,7 +155,7 @@ jobs:
             $isDraft = ($existingText | ConvertFrom-Json).isDraft
             if (-not $isDraft) { throw "Release $tag is already published; refusing to upload assets." }
           } elseif ($existingText -match '(?i)(\b404\b|release not found)') {
-            gh release create $tag --repo $repo --draft --target "${{ github.sha }}" --title "Arca $tag" --notes "Automated Windows build for $tag."
+            gh release create $tag --repo $repo --draft --target "${{ github.sha }}" --title "$tag" --notes "Automated Windows build for $tag."
             if ($LASTEXITCODE -ne 0) { throw "Failed to create draft release $tag" }
           } else {
             throw "Failed to inspect release $tag (exit $viewExit): $existingText"
