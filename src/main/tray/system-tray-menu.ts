@@ -1,5 +1,6 @@
 import { isDesktopUpdatesEnabled } from '../../shared/arca-features'
 import { translateMain } from '../i18n/main-i18n'
+import { pendingUpdaterSetupRegistration } from '../updater/lifecycle/updater-setup-registration'
 import { quitAndStopAllSessionsMenuText } from '../menu/app-menu-quit-item'
 import type { TrayMenuItem } from './mac-menu-bar-tray'
 import type { SystemTrayOptions } from './system-tray'
@@ -42,6 +43,7 @@ export function buildTrayMenu(opts: SystemTrayOptions, devLabel: string | null):
             ? ([
                 {
                   id: 'updates',
+                  enabled: !pendingUpdaterSetupRegistration(),
                   label: translateMain('menu.checkForUpdates', 'Check for Updates...'),
                   click: safeMenuAction(() => opts.onCheckForUpdates())
                 }

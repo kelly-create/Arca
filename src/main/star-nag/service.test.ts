@@ -317,4 +317,24 @@ describe('StarNagService with promotions disabled (Arca default)', () => {
     expect(mocks.track).not.toHaveBeenCalled()
     service.stop()
   })
+
+  it('short-circuits complete and disable IPC without state, IPC, or telemetry side effects', async () => {
+    expect(arcaFeatures.promotions).toBe(false)
+    const { invoke, getUI } = createHarness()
+    await invoke('star-nag:forceShow', 1)
+
+    await expect(invoke('star-nag:complete', 1)).resolves.toBeUndefined()
+    await expect(invoke('star-nag:disable', 1)).resolves.toBeUndefined()
+
+    expect(getUI()).toMatchObject({
+      starNagCompleted: false,
+      starNagNextThreshold: 5,
+      starNagDeferredUntil: null
+    })
+    expect(getUI().starNagBaselineAgents).toBe(0)
+    expect(mocks.mainWin?.webContents.send).not.toHaveBeenCalled()
+    expect(mocks.checkOrcaStarred).not.toHaveBeenCalled()
+    expect(mocks.runStarNagDirectStarAttempt).not.toHaveBeenCalled()
+    expect(mocks.track).not.toHaveBeenCalled()
+  })
 })

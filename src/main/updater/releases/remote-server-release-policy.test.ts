@@ -13,6 +13,12 @@ vi.mock('./updater-release-api-token', () => ({
   resolveReleaseApiToken: async () => null,
   rejectReleaseApiToken: () => {}
 }))
+vi.mock('../../../shared/arca-features', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../shared/arca-features')>()
+  actual.arcaFeatures.officialUpdates = true
+  return actual
+})
+
 import {
   REMOTE_SERVER_UPDATE_CAPABILITY,
   REMOTE_SERVER_UPDATE_PINNED_CAPABILITY

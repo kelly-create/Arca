@@ -1,3 +1,4 @@
+import { useFieldError, useSubmitAttempt } from '@/components/ui/field-error'
 import { FeedbackCommunityLinks } from './FeedbackCommunityLinks'
 import { arcaFeatures } from '../../../../../shared/arca-features'
 import React, { useRef, useState } from 'react'
@@ -67,6 +68,9 @@ export function SidebarFeedbackDialog({
   const t = useTranslate()
   // Store drafts survive sidebar collapse, which unmounts this dialog.
   const feedback = useAppStoreKey('feedbackDraft', (s) => s.feedback)
+  const [attempted, setAttempted] = useSubmitAttempt(open)
+  const userText = stripClientEnvironmentFooter(feedback).trim()
+  const feedbackError = useFieldError(attempted && !userText)
   const submitAnonymously = useAppStoreKey('feedbackDraft', (s) => s.submitAnonymously)
   const { setFeedbackDraft, clearFeedbackDraft } = appStoreActions
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -144,14 +148,9 @@ export function SidebarFeedbackDialog({
       return
     }
     const trimmed = feedback.trim()
-    const userText = stripClientEnvironmentFooter(feedback).trim()
     if (!trimmed || !userText) {
-      toast.warning(
-        t(
-          'auto.components.sidebar.SidebarFeedbackDialog.a2fd890d9e',
-          'Please enter feedback before submitting.'
-        )
-      )
+      setAttempted(true)
+      feedbackTextareaRef.current?.focus()
       return
     }
     // Reuse the updater's last result; never block sending on a fresh network check.
@@ -285,6 +284,7 @@ export function SidebarFeedbackDialog({
         {arcaFeatures.promotions ? <FeedbackCommunityLinks /> : null}
         <textarea
           ref={feedbackTextareaRef}
+          {...feedbackError.props}
           value={feedback}
           onChange={(event) => setFeedbackDraft({ feedback: event.target.value })}
           placeholder={t(
@@ -296,9 +296,10 @@ export function SidebarFeedbackDialog({
             'Send Feedback'
           )}
           rows={7}
-          className="min-h-32 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="aria-invalid:border-destructive aria-invalid:ring-destructive/20 min-h-32 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         />
 
+        {feedbackError.hint}
         <SidebarFeedbackImageAttachments
           images={images}
           pendingCount={pendingImageReadCount}
@@ -355,11 +356,7 @@ export function SidebarFeedbackDialog({
           </Button>
           <Button
             onClick={() => void handleSubmit()}
-            disabled={
-              isSubmitting ||
-              pendingImageReadCount > 0 ||
-              stripClientEnvironmentFooter(feedback).trim() === ''
-            }
+            disabled={isSubmitting || pendingImageReadCount > 0}
           >
             {isSubmitting
               ? t('auto.components.sidebar.SidebarFeedbackDialog.69969ba364', 'Sending…')

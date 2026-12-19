@@ -3,6 +3,12 @@ import type { GlobalSettings } from '../../shared/settings/global-settings-types
 import { getDefaultSettings } from '../../shared/orca-profiles/constants'
 import { telemetryAtLaunch, telemetryWithOptIn } from './consent'
 
+vi.mock('../../shared/arca-features', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../shared/arca-features')>()
+  actual.arcaFeatures.dataCollection = true
+  return actual
+})
+
 const ENV = [
   'DO_NOT_TRACK',
   'ORCA_TELEMETRY_DISABLED',

@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { Blocks, ChevronRight, Download, Menu, X } from 'lucide-react'
-import { DiscordIcon, GithubIcon, XIcon } from '@/components/icons/BrandIcons'
+import { DiscordIcon, GithubIcon } from '@/components/icons/BrandIcons'
 import { cn } from '@/lib/class-names'
 import pluginsLinkStyles from './plugins-link.module.css'
+import siteChrome from './site-chrome.json'
 
-const SITE_ORIGIN = 'https://orca.dev'
-const GITHUB_URL = 'https://github.com/stablyai/orca'
+const SITE_ORIGIN = siteChrome.brand.siteOrigin
+const GITHUB_URL = 'https://github.com/kelly-create/Arca'
 
 const primaryLinks = [
   { href: `${SITE_ORIGIN}/bots`, label: 'Bots', internal: false },
@@ -20,7 +21,6 @@ const primaryLinks = [
 
 const socials = [
   { href: 'https://discord.gg/fzjDKHxv8Q', label: 'Discord', Icon: DiscordIcon },
-  { href: 'https://x.com/orca_build', label: 'Follow on X', Icon: XIcon },
   { href: GITHUB_URL, label: 'Star on GitHub', Icon: GithubIcon }
 ] as const
 

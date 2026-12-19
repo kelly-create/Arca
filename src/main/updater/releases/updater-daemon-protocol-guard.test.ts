@@ -11,6 +11,12 @@ vi.mock('../../network/http-client', () => ({
   getMainHttpClient: () => ({ fetch: mainHttpFetchMock, proxySession: () => null })
 }))
 
+vi.mock('../../../shared/arca-features', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../shared/arca-features')>()
+  actual.arcaFeatures.officialUpdates = true
+  return actual
+})
+
 const ORIGINAL_PLATFORM = process.platform
 const ORIGINAL_ARCH = process.arch
 const RELEASES = 'https://github.com/stablyai/orca/releases'

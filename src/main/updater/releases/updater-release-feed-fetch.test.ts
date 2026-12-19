@@ -5,6 +5,12 @@ vi.mock('../../network/http-client', () => ({
   getMainHttpClient: () => ({ fetch: mainHttpFetchMock, proxySession: () => null })
 }))
 
+vi.mock('../../../shared/arca-features', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../shared/arca-features')>()
+  actual.arcaFeatures.officialUpdates = true
+  return actual
+})
+
 import { fetchReleaseFeedTags } from './updater-release-feed-fetch'
 
 const ENTRY =

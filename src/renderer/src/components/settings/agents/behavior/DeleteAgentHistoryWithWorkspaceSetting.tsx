@@ -81,7 +81,7 @@ function DeleteOrcaChatsSwitch(props: HistorySettingProps): React.JSX.Element {
             <TooltipContent side="bottom" className="max-w-72">
               {t(
                 'components.settings.agents.deleteHistoryWithWorkspace.orcaChatHistoryTooltip',
-                'Space Arca uses for its chat history on {{host}}, including chats from workspaces you still have.',
+                'Total Arca chat history on {{host}}, including current workspaces.',
                 { host: hostLabel }
               )}
             </TooltipContent>
@@ -145,12 +145,12 @@ function DeleteCliHistorySwitch(props: HistorySettingProps): React.JSX.Element {
               {diskUsage.complete
                 ? t(
                     'components.settings.agents.deleteHistoryWithWorkspace.codexHistoryTooltip',
-                    'Space Codex uses for its own chat history on {{host}}, including chats from workspaces you still have.',
+                    'Total Codex history on {{host}}, including current workspaces.',
                     { host: hostLabel }
                   )
                 : t(
                     'components.settings.agents.deleteHistoryWithWorkspace.codexHistoryTooltipAtLeast',
-                    'Codex uses at least this much space for its own chat history on {{host}}, including chats from workspaces you still have.',
+                    'Minimum space used by Codex history on {{host}}, including current workspaces.',
                     { host: hostLabel }
                   )}
             </TooltipContent>
@@ -169,7 +169,7 @@ function DeleteCliHistorySwitch(props: HistorySettingProps): React.JSX.Element {
   )
 }
 
-/** The single switch hosts before the split read: Orca, Claude Code and Codex history together. */
+/** The single switch hosts before the split read: Arca, Claude Code and Codex history together. */
 function LegacyCombinedHistorySwitch(props: HistorySettingProps): React.JSX.Element {
   const t = useTranslate()
   const search = getDeleteOrcaChatsSearchEntry()
@@ -181,11 +181,11 @@ function LegacyCombinedHistorySwitch(props: HistorySettingProps): React.JSX.Elem
         ...search,
         title: t(
           'components.settings.agents.deleteHistoryWithWorkspace.legacyTitle',
-          'Delete agent history when a workspace is deleted'
+          'Delete agent chats with workspaces'
         ),
         description: t(
           'components.settings.agents.deleteHistoryWithWorkspace.legacyDescription',
-          "Arca, Claude Code and Codex chats from deleted workspaces are removed automatically to free disk space. They can't be recovered."
+          'Permanently delete Arca, Claude Code and Codex chats when you delete a workspace.'
         )
       }}
       confirmTitle={t(
@@ -217,7 +217,7 @@ function HistoryDeletionSwitch({
     | 'deleteAgentTranscriptsWithWorkspace'
     | 'deleteChatHistoryWithWorkspace'
   >
-  /** What a host that predates this switch shows instead (null hides the row); absent shows "Update Orca". */
+  /** What a host that predates this switch shows instead (null hides the row); absent shows "Update Arca". */
   whenUnsupported?: React.JSX.Element | null
   search: { title: string; description: string; keywords: string[] }
   badge?: string

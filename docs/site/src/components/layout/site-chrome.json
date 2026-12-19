@@ -1,7 +1,7 @@
 {
   "brand": {
     "name": "Arca",
-    "siteOrigin": "https://orca.dev"
+    "siteOrigin": "https://github.com/kelly-create/Arca"
   },
   "header": {
     "nav": [
@@ -12,8 +12,7 @@
     ],
     "social": {
       "discord": "https://discord.gg/fzjDKHxv8Q",
-      "x": "https://x.com/orca_build",
-      "github": "https://github.com/stablyai/orca"
+      "github": "https://github.com/kelly-create/Arca"
     }
   },
   "footer": {
@@ -34,9 +33,8 @@
       {
         "title": "Community",
         "links": [
-          { "label": "GitHub", "href": "https://github.com/stablyai/orca", "external": true },
-          { "label": "Discord", "href": "https://discord.gg/fzjDKHxv8Q", "external": true },
-          { "label": "X", "href": "https://x.com/orca_build", "external": true }
+          { "label": "GitHub", "href": "https://github.com/kelly-create/Arca", "external": true },
+          { "label": "Discord", "href": "https://discord.gg/fzjDKHxv8Q", "external": true }
         ]
       },
       {

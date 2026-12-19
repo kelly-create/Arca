@@ -1,5 +1,5 @@
-/** A chat worker's permission prompt is its own journal item: Orca reads it there and answers it
- *  through the chat's ordinary prompt response, so the worker's chat and Orca share one record. */
+/** A chat worker's permission prompt is its own journal item: Arca reads it there and answers it
+ *  through the chat's ordinary prompt response, so the worker's chat and Arca share one record. */
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { structuredAgentSessionPayloadFingerprint } from '../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import type { AgentJournalApprovalItem } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
@@ -13,7 +13,7 @@ import {
   ORCHESTRATION_APPROVAL_CALLER_PREFIX,
   ORCHESTRATION_COORDINATOR_APPROVAL_CALLER_PREFIX,
   ORCHESTRATION_PERSON_APPROVAL_CALLER_PREFIX,
-  type WorkerApprovalDecision,
+  type WorkerApprovalAnswerDecision,
   type WorkerApprovalOutcome
 } from '../../../../../shared/orchestration/approvals/worker-approval-payload'
 
@@ -37,7 +37,7 @@ export const readChatWorkerPrompt: ChatWorkerPromptReader = async (sessionId, it
 }
 
 /** How a reported chat approval closed, from its journal item; null while it is still open, or when
- *  Orca answered it, since that answer writes its own closing line with the reason. */
+ *  Arca answered it, since that answer writes its own closing line with the reason. */
 export function chatApprovalCloseOutcome(
   prompt: ChatWorkerPrompt | null
 ): WorkerApprovalOutcome | null {
@@ -48,9 +48,11 @@ export function chatApprovalCloseOutcome(
   ) {
     return null
   }
+  const decided = prompt ? workerApprovalDecisionOf(prompt.body) : { decision: null }
   return {
     by: resolution?.state === 'resolved' ? 'worker-chat' : 'unknown',
-    decision: prompt ? workerApprovalDecisionOf(prompt.body) : null,
+    decision: decided.decision,
+    ...(decided.forSession ? { forSession: true as const } : {}),
     reason: null,
     reasonDelivered: false
   }
@@ -73,12 +75,12 @@ export function personOnlyMessage(approvalId: string): string {
   return `The worker's agent lets only a person approve ${approvalId}, so it stays with the user. You can deny it with a reason, or leave it.`
 }
 
-/** Answer as Orca with the one option the decision may pick; the chat checks the revision it read. */
+/** Answer as Arca with the one option the decision may pick; the chat checks the revision it read. */
 export async function answerChatWorkerApproval(input: {
   sessionId: string
   approvalId: string
   dispatchId: string
-  decision: WorkerApprovalDecision
+  decision: WorkerApprovalAnswerDecision
   /** An agent answers for the coordinator: the agent's person-only prompts stay with the person. */
   byAgent?: boolean
   readPrompt?: ChatWorkerPromptReader
@@ -103,22 +105,35 @@ export async function answerChatWorkerApproval(input: {
   }
   // A prompt answered meanwhile is not open, whoever may answer it.
   const open = prompt.body.resolution.state === 'pending'
+  const allows = decision === 'allow' || decision === 'allowForSession'
+  if (open && decision === 'allowForSession' && input.byAgent) {
+    return {
+      ok: false,
+      code: 'approval_requires_person',
+      message: `Only a person can allow ${approvalId} for this session, from Arca or the worker itself. You can allow it once or deny it with a reason, or leave it for the person.`
+    }
+  }
   if (
     open &&
-    decision === 'allow' &&
+    allows &&
     (chatApprovalRedactedAcrossLines(prompt.body) || (input.byAgent && prompt.body.personOnly))
   ) {
     return { ok: false, code: 'approval_requires_person', message: personOnlyMessage(approvalId) }
   }
   const option = workerApprovalOption(prompt.body.options, decision)
   if (!option) {
+    if (!open) {
+      return notOpen
+    }
     return {
       ok: false,
       code: 'approval_option_missing',
       message:
         decision === 'deny'
           ? `Approval ${approvalId} offers no way to refuse just this request, so Arca will not pick one. A person must answer it on the worker.`
-          : `Approval ${approvalId} offers no way to allow just this request. A person must answer it on the worker.`
+          : decision === 'allowForSession'
+            ? `Approval ${approvalId} offers no way to allow it for this session. A person must answer it on the worker.`
+            : `Approval ${approvalId} offers no way to allow just this request. A person must answer it on the worker.`
     }
   }
   // The worker's chat names who answered: the coordinator, or a person in its chat.
@@ -166,7 +181,7 @@ export async function answerChatWorkerApproval(input: {
           message: `The worker's chat did not take the answer to ${approvalId}: ${result.refusal.message}`
         }
   }
-  // A same-option answer already on record also succeeds; it is this call's only if Orca recorded it here.
+  // A same-option answer already on record also succeeds; it is this call's only if Arca recorded it here.
   if (result.value.resolution.resolvedBy !== callerKey) {
     return notOpen
   }

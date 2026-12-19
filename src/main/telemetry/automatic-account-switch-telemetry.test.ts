@@ -71,6 +71,12 @@ class FakePostHog {
   }
 }
 
+vi.mock('../../shared/arca-features', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../shared/arca-features')>()
+  actual.arcaFeatures.dataCollection = true
+  return actual
+})
+
 vi.mock('posthog-node', () => ({
   PostHog: FakePostHog
 }))

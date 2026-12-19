@@ -12,6 +12,12 @@ const { netRequestMock } = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({ net: { fetch: vi.fn(), request: netRequestMock } }))
 
+vi.mock('../../shared/arca-features', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../shared/arca-features')>()
+  actual.arcaFeatures.officialUpdates = true
+  return actual
+})
+
 const FEED_URL = 'https://github.com/stablyai/orca/releases/download/v1.4.306'
 
 describe('Windows bridge updater feed and readiness', () => {

@@ -20,13 +20,12 @@ import {
 } from '../orchestration/recovery/runtime-compatibility'
 import { linearNotConnectedRecovery } from '../linear/linear-not-connected-recovery'
 import { computerSidecarExitRecovery } from '../computer/computer-sidecar-exit-recovery'
+import { isPathOutsideAllowedDirectoriesError } from '../../shared/file-access/local-file-access'
+import { FILE_OPEN_SYMLINK_HINT } from '../specs/file'
+import { terminalHandleRecovery } from '../terminals/terminal-handle-recovery'
 import { repoListNextStep } from '../projects/repo-list-next-step'
 
 type ContextRecovery = { nextSteps: readonly string[] } & Record<string, unknown>
-
-function staleHandleServerHint(): string {
-  return `Terminal handles belong to the Arca server that issued them. If this handle came from a paired server (for example \`${resolveInvokedCliCommand()} terminal list --environment <server>\`), pass the same --environment <server> to this command.`
-}
 
 function contextRecovery(error: unknown, context: CliErrorContext): ContextRecovery | undefined {
   const code = cliErrorCode(error)
@@ -44,15 +43,11 @@ function contextRecovery(error: unknown, context: CliErrorContext): ContextRecov
   if (code === 'linear_not_connected') {
     return linearNotConnectedRecovery(context.remoteServer)
   }
-  // A remote handle sent locally looks stale rather than missing a flag.
-  if (
-    code === 'terminal_handle_stale' &&
-    context.commandPath?.[0] === 'terminal' &&
-    context.remoteServerSelected === false
-  ) {
-    return { nextSteps: [staleHandleServerHint()] }
+  const bareOpen = context.commandPath?.join(' ') === 'file open' && errorData(error) === undefined
+  if (bareOpen && isPathOutsideAllowedDirectoriesError(error)) {
+    return { nextSteps: [FILE_OPEN_SYMLINK_HINT] }
   }
-  return undefined
+  return terminalHandleRecovery(code, error, context)
 }
 
 function isDuplicateFolderIdData(data: unknown): boolean {
@@ -148,10 +143,10 @@ function formatRuntimeUnavailableError(message: string, error: RuntimeClientErro
   }
   const command = resolveInvokedCliCommand()
   if (error instanceof RuntimeRpcFailureError) {
-    return `${message}\nOrca is running but not ready for this yet. Wait a few seconds and retry; do not run '${command} open'. If it keeps failing and '${command} status --json' shows app.desktopWindowStatus "openable", Arca's window is closed: ask the user to reopen it.`
+    return `${message}\nArca is running but not ready for this yet. Wait a few seconds and retry; do not run '${command} open'. If it keeps failing and '${command} status --json' shows app.desktopWindowStatus "openable", Arca's window is closed: ask the user to reopen it.`
   }
   // Agents read this; a quit is not a crash, and the CLI works again once Orca is back.
-  return `${message}\nOrca isn't running right now. Your terminal session is still running. Check '${command} status --json' and retry this command later. Run '${command} open' only if the user asks.`
+  return `${message}\nArca isn't running right now. Your terminal session is still running. Check '${command} status --json' and retry this command later. Run '${command} open' only if the user asks.`
 }
 
 // Streaming commands print one JSON object per line with --json, so their failure is one line too.

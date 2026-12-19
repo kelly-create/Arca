@@ -29,6 +29,12 @@ import {
   type WindowsBridgeOneHopState
 } from './trigger'
 
+vi.mock('../../../shared/arca-features', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../shared/arca-features')>()
+  actual.arcaFeatures.officialUpdates = true
+  return actual
+})
+
 const tempDirs: string[] = []
 async function makeTempDir(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'orca-onehop-test-'))
@@ -168,6 +174,7 @@ function makeRunnerHarness(overrides: Partial<OneHopRunnerDeps<FakeToken>> = {})
       lastGoodTag: null,
       source: 'newer'
     }),
+    prepareUpdaterProxy: async () => true,
     loadAutoUpdater: () => updater,
     createUpdaterLogger: () => null,
     resolveInstallDirectory: () => 'C:\\Users\\Alice\\AppData\\Local\\Programs\\Orca',
@@ -341,7 +348,7 @@ describe('runWindowsBridgeOneHop', () => {
         { detail: 'Downloading update, please wait...', percent: null },
         { detail: 'Downloading update, please wait...', percent: null },
         { detail: 'Downloading update, please wait...', percent: 42 },
-        { detail: 'Installing… Orca will reopen in a moment', percent: null }
+        { detail: 'Installing… Arca will reopen in a moment', percent: null }
       ])
       expect(h.setStartupUpdateInstallInProgress).toHaveBeenCalledWith(true)
       expect(h.armExitWatchdog).toHaveBeenCalledTimes(1)
@@ -353,6 +360,23 @@ describe('runWindowsBridgeOneHop', () => {
       expect(second).toEqual({ action: 'continue', reason: 'loop-guard' })
       expect(resolveFeed).not.toHaveBeenCalled()
     }
+  })
+
+  it('never starts a check when the updater proxy settles after bridge cancellation', async () => {
+    vi.useFakeTimers()
+    const proxy = Promise.withResolvers<boolean>()
+    const { deps, updater } = makeRunnerHarness({ prepareUpdaterProxy: () => proxy.promise })
+    const checks: string[] = []
+    updater.checkForUpdatesImpl = async () => {
+      checks.push('started')
+      return null
+    }
+    const result = runWindowsBridgeOneHop(deps)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await result).toEqual({ action: 'continue', reason: 'timeout' })
+    proxy.resolve(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(checks).toEqual([])
   })
 
   it('allows steady-slow downloads past 2 min, times out on 30 s stall, and enforces 10 min ceiling and 15 s check cap', async () => {

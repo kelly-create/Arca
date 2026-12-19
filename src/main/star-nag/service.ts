@@ -267,6 +267,9 @@ export class StarNagService {
   }
 
   private disable(): void {
+    if (!arcaFeatures.promotions) {
+      return
+    }
     this.trackOutcome('disabled')
     this.markCompleted()
   }
@@ -317,6 +320,9 @@ export class StarNagService {
   }
 
   private markCompleted(): void {
+    if (!arcaFeatures.promotions) {
+      return
+    }
     this.store.updateUI({ starNagCompleted: true, starNagDeferredUntil: null })
     this.pendingForceShow = false
     this.stopRecorder()

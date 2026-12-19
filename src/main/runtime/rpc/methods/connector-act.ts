@@ -1,3 +1,4 @@
+import { slackPlaceOfConversation } from '../../../../shared/connectors/slack-place'
 import {
   cloudConversation,
   type ConnectorCloudFeature
@@ -16,6 +17,7 @@ import {
 import { postConnectorAction } from '../../../connector-cloud/connector-actions'
 import { actionGoesToSlack, slackActionArgs } from '../../../connector-cloud/connector-slack-text'
 import { chatPaneKey } from '../../../external-conversations/external-conversation-chat'
+import type { ReplyTarget } from '../../../external-conversations/external-conversation-types'
 import { defineMethod, type RpcContext } from '../core'
 import type { z } from 'zod'
 import type { BotActingTurn } from '../../../bots/bot-request-asker'
@@ -30,6 +32,7 @@ import {
 import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 import {
   ConnectorActError,
+  localConnectorTextOnly,
   requireCardCapability,
   requireChoicesCapability
 } from './connector-act-error'
@@ -43,9 +46,10 @@ import {
 export { ConnectorActError } from './connector-act-error'
 
 /** `slack find --search` with no place searches the Slack workspace of the conversation the run
- *  answers (its id starts with the workspace); elsewhere the bot names one. */
-function searchedWorkspace(key: { source: string; externalId: string } | undefined): string {
-  const workspace = key?.source === 'slack' ? key.externalId.split(':')[0] : undefined
+ *  answers; elsewhere the bot names one. */
+function searchedWorkspace(target: ReplyTarget | null | undefined): string {
+  const workspace =
+    target && slackPlaceOfConversation({ ...target.key, slackPlace: target.slackPlace })?.teamId
   if (!workspace) {
     throw new ConnectorActError(
       'connector_invalid_request',
@@ -55,7 +59,7 @@ function searchedWorkspace(key: { source: string; externalId: string } | undefin
   return `slack:${workspace}:workspace`
 }
 
-/** The host signed out of Orca, for the bot to relay: a headless server names itself and how it signs in. */
+/** The host signed out of Arca, for the bot to relay: a headless server names itself and how it signs in. */
 function signedOutError(host: { server: OrcaSignInServer; botName: string }): ConnectorActError {
   const steps = serverSignInSteps(host.server, host.botName, 'bot')
   return new ConnectorActError(
@@ -133,6 +137,10 @@ export async function actAsBot(
       "This isn't a bot's chat. Connector actions act as a bot: run them from a bot's chat or one of its automation runs."
     )
   }
+  const textOnly = verb === 'reply' && localConnectorTextOnly(runtime, chatPaneKey(sessionId))
+  if (textOnly) {
+    throw textOnly
+  }
   if (runtime.lookAround.botOfTidyUp(sessionId)) {
     throw new ConnectorActError('look_around_reads_only', REPLY_ONLY_REFUSAL)
   }
@@ -146,21 +154,17 @@ export async function actAsBot(
   const cloud = runtime.getConnectorCloud()
   const features = cloud?.cloudFeatures()
   const cloudStatus = cloud?.status()
-  // Signed out, or a sign-in Orca Cloud refused after its hello (features stay cached): say so, and
+  // Signed out, or a sign-in Arca Cloud refused after its hello (features stay cached): say so, and
   // on a headless server how it signs in, before calling a cloud that would refuse it.
   if (orcaCloudNeedsSignIn(cloudStatus)) {
     throw signedOutError({ server: orcaSignInServer(runtime), botName: bot.name })
   }
   if (!cloud || !features) {
-    if (cloudStatus === 'ok' && cloud?.isIdle()) {
-      throw new ConnectorActError(
-        'connector_not_connected',
-        'No bot on this host is connected to Slack, Linear, or GitHub yet. Run `orca bot connectors --offer <slack|linear|github>` to link one.'
-      )
-    }
     throw new ConnectorActError(
       'connector_not_connected',
-      "Arca isn't connected to Arca Cloud: sign in to Arca Cloud and connect a bot to Slack, Linear or GitHub, then try again."
+      cloudStatus === 'ok' && cloud?.isIdle()
+        ? 'No bot on this host is connected to Slack, Linear, or GitHub yet. Run `orca bot connectors --offer <slack|linear|github>` to link one.'
+        : "Arca isn't connected to Arca Cloud: sign in to Arca Cloud and connect a bot to Slack, Linear or GitHub, then try again."
     )
   }
   if (!features.has('actions' satisfies ConnectorCloudFeature)) {
@@ -236,14 +240,14 @@ export async function actAsBot(
   const staging = args.upload !== undefined || args.stage === true
   const scheduled = verb === 'post' && args.postAt !== undefined
   const acknowledge = slackActionAcknowledgement(sessionId, target, verb, ref, args)
-  const place = verb === 'find' && args.search && !ref ? searchedWorkspace(target?.key) : ref
+  const place = verb === 'find' && args.search && !ref ? searchedWorkspace(target) : ref
   const actsFor = await botTurnFor(
     runtime,
     sessionId,
     { verifiedSessionId: sessionCallerOf(context.orchestrationCaller)?.sessionId },
     turn
   )
-  // A post (its words, or a file and its comment) shows another Orca bot whom its turn acts for.
+  // A post (its words, or a file and its comment) shows another Arca bot whom its turn acts for.
   // Any other verb says only owner: the cloud believes a host's other answer over its own record.
   const turnFor =
     verb === 'post' || verb === 'reply' || verb === 'attach' || actsFor === 'owner'
@@ -308,7 +312,7 @@ export async function actAsBot(
       console.warn('[bots] could not note a post for a bot request', error)
     )
   }
-  // A reply lands in the conversation that woke the run, which the bot names as Orca does.
+  // A reply lands in the conversation that woke the run, which the bot names as Arca does.
   return verb === 'reply' && answer.value.ok && target
     ? { ...answer.value, result: { ...answer.value.result, place: target.place } }
     : answer.value
