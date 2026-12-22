@@ -34,9 +34,11 @@ describe('Stage 2’s rollout in code', () => {
     vi.unstubAllEnvs()
     resetWslMoveAutoMoveForTests()
   })
+  // Shared-worker files keep this module's state: leave it as the next file expects.
   afterEach(() => {
     rmSync(userDataPath, { recursive: true, force: true })
     vi.unstubAllEnvs()
+    resetWslMoveAutoMoveForTests()
   })
 
   const cachePolicy = (fields: Record<string, unknown>): void =>
@@ -51,7 +53,6 @@ describe('Stage 2’s rollout in code', () => {
     )
     expect(shipped.WSL_MOVE_STAGE2_DEFAULT_ROLLOUT_PERCENT).toBe(0)
   })
-
   it('is on, with no policy and no download, for an install whose bucket is under the percent', async () => {
     await configureWslHostsGateFromDisk(userDataPath, '1.2.3', PACKAGED)
     // No release carries a policy any more: the download is unpublished, which changes nothing.

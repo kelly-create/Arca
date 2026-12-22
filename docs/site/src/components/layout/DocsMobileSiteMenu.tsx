@@ -9,14 +9,14 @@ import { cn } from '@/lib/class-names'
 import pluginsLinkStyles from './plugins-link.module.css'
 import siteChrome from './site-chrome.json'
 
-const SITE_ORIGIN = siteChrome.brand.siteOrigin
-const GITHUB_URL = 'https://github.com/kelly-create/Arca'
+const GITHUB_URL = siteChrome.header.social.github
 
+// Site sections live on the origin serving this docs zone, not under the repository URL.
 const primaryLinks = [
-  { href: `${SITE_ORIGIN}/bots`, label: 'Bots', internal: false },
+  { href: '/bots', label: 'Bots', internal: false },
   { href: '/docs', label: 'Docs', internal: true },
-  { href: `${SITE_ORIGIN}/changelog`, label: 'Changelog', internal: false },
-  { href: `${SITE_ORIGIN}/enterprise`, label: 'Enterprise', internal: false }
+  { href: '/changelog', label: 'Changelog', internal: false },
+  { href: '/enterprise', label: 'Enterprise', internal: false }
 ] as const
 
 const socials = [
@@ -94,7 +94,7 @@ export function DocsMobileSiteMenu({ formattedStars }: { formattedStars?: string
                 <div className="flex-1 overflow-y-auto px-3 py-4">
                   <div className="grid grid-cols-2 gap-2 px-1">
                     <a
-                      href={`${SITE_ORIGIN}/plugins`}
+                      href="/plugins"
                       onClick={close}
                       className={cn(
                         pluginsLinkStyles.link,
@@ -105,7 +105,7 @@ export function DocsMobileSiteMenu({ formattedStars }: { formattedStars?: string
                       Plugins
                     </a>
                     <a
-                      href={`${SITE_ORIGIN}/download`}
+                      href="/download"
                       onClick={close}
                       className="inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-3 text-[14px] font-medium tracking-[-0.005em] text-primary-foreground transition-colors hover:bg-white/90"
                     >

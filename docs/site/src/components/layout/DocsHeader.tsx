@@ -64,7 +64,7 @@ export async function DocsHeader() {
               ) : (
                 <a
                   key={item.path}
-                  href={`${SITE_ORIGIN}${item.path}`}
+                  href={item.path}
                   className={`${item.responsiveClass} h-8 items-center px-2.5 text-[13.5px] font-medium tracking-[-0.005em] text-white/65 transition-colors hover:text-white`}
                 >
                   {item.label}
@@ -101,7 +101,7 @@ export async function DocsHeader() {
           </div>
 
           <a
-            href={`${SITE_ORIGIN}/plugins`}
+            href="/plugins"
             className={cn(
               pluginsLinkStyles.link,
               'hidden h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-white/[0.04] px-3 text-[13px] font-medium tracking-[-0.005em] text-white/85 outline-none transition-colors hover:bg-white/[0.07] hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 sm:inline-flex'
@@ -112,7 +112,7 @@ export async function DocsHeader() {
           </a>
 
           <a
-            href={`${SITE_ORIGIN}/download`}
+            href="/download"
             className="hidden h-8 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-3.5 text-[13px] font-medium tracking-[-0.005em] text-primary-foreground transition-colors hover:bg-white/90 sm:inline-flex"
           >
             <Download className="size-4 shrink-0" aria-hidden="true" />

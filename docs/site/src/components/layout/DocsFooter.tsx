@@ -46,7 +46,7 @@ export function DocsFooter() {
               <ul className="mt-4 space-y-3">
                 {column.links.map((link) => {
                   const isInternalDocs = link.path === '/docs'
-                  const href = link.href ?? `${SITE_ORIGIN}${link.path ?? ''}`
+                  const href = link.href ?? link.path ?? ''
                   return (
                     <li key={link.label}>
                       {isInternalDocs ? (

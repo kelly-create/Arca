@@ -1,9 +1,8 @@
 import React, { useState } from 'react'
-import { toast } from 'sonner'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
-import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
+import { restartOrcaFromUi } from '@/lib/app-restart/restart-orca-from-ui'
 const LazyHelpMenuItems = lazyWithRetry(
   () => import('./HelpMenuItems').then((module) => ({ default: module.HelpMenuItems })),
   { reloadKey: 'help-menu-items' }
@@ -57,15 +56,9 @@ export function useHelpMenuController(
       return
     }
     setIsRestartingOrca(true)
-    toast.info(t('auto.components.sidebar.SidebarSettingsHelpMenu.5161eef55d', 'Restarting Arca…'))
-    void window.api.app.restart().catch((error) => {
-      if (mountedRef.current) {
-        setIsRestartingOrca(false)
-        toast.error(
-          t('auto.components.sidebar.SidebarSettingsHelpMenu.4e8f5710d3', "Couldn't restart Arca."),
-          { description: readIpcErrorDetail(error) }
-        )
-      }
+    restartOrcaFromUi(t, {
+      canReport: () => mountedRef.current,
+      onFailed: () => setIsRestartingOrca(false)
     })
   }
 

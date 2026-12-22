@@ -175,6 +175,120 @@ fn desktop_product_user_data_dir_name(electron_executable: &Path) -> Option<&'st
     }
 }
 
+/// Normalize a Windows path into a case-insensitive component list for identity checks.
+/// Pure string work so it never depends on the path existing on disk, and works identically
+/// in unit tests on non-Windows hosts.
+///
+/// Win32 extended-length and device prefixes (`\\?\` and `\\.\`, slash or backslash forms)
+/// are unified with the plain namespace before segment splitting, so a verbatim path such as
+/// `\\?\C:\...` or `\\?\UNC\server\share\...` compares equal to its plain form.
+fn normalize_windows_path_identity(path: &Path) -> Option<Vec<String>> {
+    let raw = path.to_str()?.replace('\\', "/");
+    let mut rest: &str = raw.as_str();
+    let mut has_device_prefix = false;
+    if let Some(after) = rest
+        .strip_prefix("//?/")
+        .or_else(|| rest.strip_prefix("//./"))
+    {
+        rest = after;
+        has_device_prefix = true;
+    }
+
+    if has_device_prefix {
+        if let Some(unc_rest) = strip_unc_keyword_prefix(rest) {
+            if let Some((server, share, tail)) = split_unc_root(unc_rest) {
+                return Some(build_unc_identity(server, share, tail));
+            }
+        }
+    }
+
+    if let Some((drive, tail)) = split_drive_root(rest) {
+        let mut parts = vec![drive];
+        push_identity_segments(&mut parts, tail, 1);
+        return Some(parts);
+    }
+
+    if let Some(unc_body) = rest.strip_prefix("//") {
+        if let Some((server, share, tail)) = split_unc_root(unc_body) {
+            return Some(build_unc_identity(server, share, tail));
+        }
+    }
+
+    let mut parts: Vec<String> = Vec::new();
+    push_identity_segments(&mut parts, rest, 0);
+    Some(parts)
+}
+
+fn build_unc_identity(server: &str, share: &str, tail: &str) -> Vec<String> {
+    let mut parts = vec![
+        String::from("//"),
+        server.to_ascii_lowercase(),
+        share.to_ascii_lowercase(),
+    ];
+    push_identity_segments(&mut parts, tail, 3);
+    parts
+}
+
+fn push_identity_segments(parts: &mut Vec<String>, tail: &str, root_len: usize) {
+    for segment in tail.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                let can_pop =
+                    parts.len() > root_len && parts.last().map(String::as_str) != Some("..");
+                if can_pop {
+                    parts.pop();
+                } else if root_len == 0 {
+                    parts.push(String::from(".."));
+                }
+            }
+            other => parts.push(other.to_ascii_lowercase()),
+        }
+    }
+}
+
+fn strip_unc_keyword_prefix(rest: &str) -> Option<&str> {
+    let bytes = rest.as_bytes();
+    if bytes.len() >= 4
+        && bytes[0].eq_ignore_ascii_case(&b'u')
+        && bytes[1].eq_ignore_ascii_case(&b'n')
+        && bytes[2].eq_ignore_ascii_case(&b'c')
+        && bytes[3] == b'/'
+    {
+        Some(&rest[4..])
+    } else {
+        None
+    }
+}
+
+fn split_drive_root(rest: &str) -> Option<(String, &str)> {
+    let bytes = rest.as_bytes();
+    if bytes.len() < 2 || !bytes[0].is_ascii_alphabetic() || bytes[1] != b':' {
+        return None;
+    }
+    if bytes.len() > 2 && bytes[2] != b'/' {
+        return None;
+    }
+    let drive = format!("{}:", (bytes[0] as char).to_ascii_lowercase());
+    let tail = if bytes.len() > 2 { &rest[3..] } else { "" };
+    Some((drive, tail))
+}
+
+fn split_unc_root(body: &str) -> Option<(&str, &str, &str)> {
+    let mut segments = body.splitn(3, '/');
+    let server = segments.next()?;
+    let share = segments.next()?;
+    let tail = segments.next().unwrap_or("");
+    if server.is_empty() || share.is_empty() {
+        return None;
+    }
+    Some((server, share, tail))
+}
+
+fn path_identity_is_same_or_descendant(candidate: &[String], base: &[String]) -> bool {
+    !base.is_empty() && candidate.starts_with(base)
+}
+
 fn desktop_bun_aot_user_data_candidates(
     electron_executable: &Path,
     custom_user_data_path: Option<&OsStr>,
@@ -183,9 +297,31 @@ fn desktop_bun_aot_user_data_candidates(
     let Some(product_user_data_dir) = desktop_product_user_data_dir_name(electron_executable) else {
         return Vec::new();
     };
+    let other_product_user_data_dir = match product_user_data_dir {
+        "Arca" => "Orca",
+        "Orca" => "Arca",
+        _ => return Vec::new(),
+    };
+    let mut forbidden_user_data_dirs: Vec<Vec<String>> = Vec::new();
+    if let Some(base) = appdata.filter(|value| !value.is_empty()) {
+        let other_product_dir = Path::new(base).join(other_product_user_data_dir);
+        if let Some(normalized) = normalize_windows_path_identity(&other_product_dir) {
+            forbidden_user_data_dirs.push(normalized);
+        }
+    }
     let mut candidates = Vec::new();
     if let Some(custom) = custom_user_data_path.filter(|value| !value.is_empty()) {
-        candidates.push(Path::new(custom).to_path_buf());
+        let custom_path = Path::new(custom);
+        let is_other_product_dir = normalize_windows_path_identity(custom_path)
+            .map(|normalized| {
+                forbidden_user_data_dirs
+                    .iter()
+                    .any(|forbidden| path_identity_is_same_or_descendant(&normalized, forbidden))
+            })
+            .unwrap_or(false);
+        if !is_other_product_dir {
+            candidates.push(custom_path.to_path_buf());
+        }
     }
     if let Some(base) = appdata.filter(|value| !value.is_empty()) {
         candidates.push(Path::new(base).join(product_user_data_dir));
@@ -236,10 +372,21 @@ fn resolve_desktop_bun_aot_runtime_from_context(
             .join("out")
             .join("package.json"),
     )?;
+    let bundled_runtime = resources_directory
+        .join("runtime")
+        .join("bun-aot")
+        .join("orca-runtime.exe");
+    let has_bundled = bundled_runtime.is_file();
     for root in roots {
         let aot_dir = root.join(&version);
+        if !aot_dir.join(".cli-enabled").is_file() {
+            continue;
+        }
+        if has_bundled {
+            return Some(bundled_runtime);
+        }
         let runtime = aot_dir.join("orca-runtime.exe");
-        if aot_dir.join(".cli-enabled").is_file() && runtime.is_file() {
+        if runtime.is_file() {
             return Some(runtime);
         }
     }
@@ -505,6 +652,387 @@ mod tests {
             Some(appdata.as_os_str()),
         );
         assert_eq!(resolved, Some(orca_runtime));
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn normalizes_windows_paths_case_insensitively() {
+        let exact = normalize_windows_path_identity(Path::new(r"C:\Users\Test\AppData\Orca"));
+        let slash = normalize_windows_path_identity(Path::new("c:/users/test/appdata/orca/"));
+        let dot = normalize_windows_path_identity(Path::new(
+            r"C:\Users\Test\AppData\.\Other\..\Orca",
+        ));
+        assert_eq!(exact, slash);
+        assert_eq!(exact, dot);
+        assert_ne!(
+            exact,
+            normalize_windows_path_identity(Path::new(r"C:\Users\Test\AppData\Arca"))
+        );
+        assert_ne!(
+            exact,
+            normalize_windows_path_identity(Path::new(r"C:\Users\Test\AppData\Orca2"))
+        );
+    }
+
+    #[test]
+    fn arca_executable_rejects_orca_appdata_user_data_path_even_with_bundled_runtime() {
+        let root = scratch_dir("reject-orca-appdata");
+        let appdata = root.join("AppData");
+        let resources = root.join("resources");
+        write_packaged_version(&resources, "1.4.311");
+        // Only Orca has an enabled runtime; Arca has the runtime binary but no marker.
+        write_bun_aot_runtime(&appdata.join("Orca"), "1.4.311");
+        let arca_aot_dir = appdata
+            .join("Arca")
+            .join("runtime")
+            .join("bun-aot")
+            .join("1.4.311");
+        fs::create_dir_all(&arca_aot_dir).expect("create arca aot dir");
+        fs::write(arca_aot_dir.join("orca-runtime.exe"), b"runtime").expect("write arca runtime");
+        let bundled_dir = resources.join("runtime").join("bun-aot");
+        fs::create_dir_all(&bundled_dir).expect("create bundled runtime dir");
+        fs::write(bundled_dir.join("orca-runtime.exe"), b"bundled")
+            .expect("write bundled runtime");
+
+        let arca_exe = root.join("Arca.exe");
+        let appdata_text = appdata.to_string_lossy().replace('\\', "/");
+        let variants = vec![
+            appdata.join("Orca").to_string_lossy().into_owned(),
+            format!("{}/orca/", appdata_text.to_ascii_lowercase()),
+            format!("{}/./Orca/.", appdata_text),
+            format!("{}/Other/../Orca", appdata_text),
+        ];
+        for variant in variants {
+            let resolved = resolve_desktop_bun_aot_runtime_from_context(
+                &arca_exe,
+                &resources,
+                Some(OsStr::new(variant.as_str())),
+                Some(appdata.as_os_str()),
+            );
+            assert_eq!(resolved, None, "variant should be rejected: {variant}");
+        }
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn legacy_orca_executable_rejects_arca_appdata_user_data_path() {
+        let root = scratch_dir("legacy-orca-reject-arca");
+        let appdata = root.join("AppData");
+        let resources = root.join("resources");
+        write_packaged_version(&resources, "1.4.311");
+        write_bun_aot_runtime(&appdata.join("Arca"), "1.4.311");
+
+        let resolved = resolve_desktop_bun_aot_runtime_from_context(
+            &root.join("Orca.exe"),
+            &resources,
+            Some(appdata.join("Arca").as_os_str()),
+            Some(appdata.as_os_str()),
+        );
+        assert_eq!(resolved, None);
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn genuine_custom_user_data_path_prefers_bundled_runtime() {
+        let root = scratch_dir("custom-bundled");
+        let appdata = root.join("AppData");
+        let resources = root.join("resources");
+        let custom = root.join("custom-user-data");
+        write_packaged_version(&resources, "1.4.311");
+        write_bun_aot_runtime(&custom, "1.4.311");
+        let bundled_dir = resources.join("runtime").join("bun-aot");
+        fs::create_dir_all(&bundled_dir).expect("create bundled runtime dir");
+        let bundled_runtime = bundled_dir.join("orca-runtime.exe");
+        fs::write(&bundled_runtime, b"bundled").expect("write bundled runtime");
+
+        let resolved = resolve_desktop_bun_aot_runtime_from_context(
+            &root.join("Arca.exe"),
+            &resources,
+            Some(custom.as_os_str()),
+            Some(appdata.as_os_str()),
+        );
+        assert_eq!(resolved, Some(bundled_runtime));
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn genuine_custom_user_data_path_uses_its_runtime_when_bundled_is_absent() {
+        let root = scratch_dir("custom-user-data-runtime");
+        let appdata = root.join("AppData");
+        let resources = root.join("resources");
+        let custom = root.join("custom-user-data");
+        write_packaged_version(&resources, "1.4.311");
+        let custom_runtime = write_bun_aot_runtime(&custom, "1.4.311");
+
+        let resolved = resolve_desktop_bun_aot_runtime_from_context(
+            &root.join("Arca.exe"),
+            &resources,
+            Some(custom.as_os_str()),
+            Some(appdata.as_os_str()),
+        );
+        assert_eq!(resolved, Some(custom_runtime));
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn normalizes_windows_extended_length_and_device_paths() {
+        let plain_drive =
+            normalize_windows_path_identity(Path::new(r"C:\Users\Test\AppData\Roaming\Orca"));
+        let verbatim_drive = normalize_windows_path_identity(Path::new(
+            r"\\?\C:\Users\Test\AppData\Roaming\Orca\",
+        ));
+        let verbatim_drive_slash = normalize_windows_path_identity(Path::new(
+            "//?/C:/Users/Test/AppData/Roaming/Orca/",
+        ));
+        let device_drive =
+            normalize_windows_path_identity(Path::new(r"\\.\C:\Users\Test\AppData\Roaming\Orca"));
+        let device_drive_slash = normalize_windows_path_identity(Path::new(
+            "//./c:/USERS/test/appdata/roaming/orca",
+        ));
+        assert_eq!(
+            plain_drive,
+            Some(vec![
+                "c:".to_string(),
+                "users".to_string(),
+                "test".to_string(),
+                "appdata".to_string(),
+                "roaming".to_string(),
+                "orca".to_string(),
+            ])
+        );
+        assert_eq!(plain_drive, verbatim_drive);
+        assert_eq!(plain_drive, verbatim_drive_slash);
+        assert_eq!(plain_drive, device_drive);
+        assert_eq!(plain_drive, device_drive_slash);
+
+        let plain_unc = normalize_windows_path_identity(Path::new(r"\\server\share\appdata\orca"));
+        let verbatim_unc = normalize_windows_path_identity(Path::new(
+            r"\\?\UNC\Server\Share\AppData\Orca\",
+        ));
+        let verbatim_unc_slash =
+            normalize_windows_path_identity(Path::new("//?/unc/server/share/appdata/orca"));
+        let device_unc =
+            normalize_windows_path_identity(Path::new(r"\\.\unc\Server\Share\AppData\Orca"));
+        assert_eq!(
+            plain_unc,
+            Some(vec![
+                "//".to_string(),
+                "server".to_string(),
+                "share".to_string(),
+                "appdata".to_string(),
+                "orca".to_string(),
+            ])
+        );
+        assert_eq!(plain_unc, verbatim_unc);
+        assert_eq!(plain_unc, verbatim_unc_slash);
+        assert_eq!(plain_unc, device_unc);
+    }
+
+    #[test]
+    fn normalizes_verbatim_paths_without_escaping_roots() {
+        assert_eq!(
+            normalize_windows_path_identity(Path::new(
+                r"\\?\C:\Users\Test\Other\..\AppData\.\Roaming\Orca"
+            )),
+            normalize_windows_path_identity(Path::new(r"C:\Users\Test\AppData\Roaming\Orca"))
+        );
+        assert_eq!(
+            normalize_windows_path_identity(Path::new(r"\\?\C:\..\..\Users\Test")),
+            normalize_windows_path_identity(Path::new(r"C:\Users\Test"))
+        );
+        assert_eq!(
+            normalize_windows_path_identity(Path::new(
+                r"\\?\UNC\server\share\appdata\..\Orca"
+            )),
+            normalize_windows_path_identity(Path::new(r"\\server\share\Orca"))
+        );
+        assert_eq!(
+            normalize_windows_path_identity(Path::new(
+                r"\\?\UNC\server\share\..\..\orcas"
+            )),
+            normalize_windows_path_identity(Path::new(r"\\server\share\orcas"))
+        );
+    }
+
+    #[test]
+    fn path_identity_descendant_check_still_distinguishes_siblings() {
+        let base = normalize_windows_path_identity(Path::new(
+            r"C:\Users\Test\AppData\Roaming\Orca",
+        ))
+        .expect("base identity");
+        let child = normalize_windows_path_identity(Path::new(
+            r"\\?\C:\Users\Test\AppData\Roaming\Orca\runtime",
+        ))
+        .expect("child identity");
+        let sibling = normalize_windows_path_identity(Path::new(
+            r"\\?\C:\Users\Test\AppData\Roaming\OrcaCustom",
+        ))
+        .expect("sibling identity");
+        assert!(path_identity_is_same_or_descendant(&child, &base));
+        assert!(!path_identity_is_same_or_descendant(&sibling, &base));
+
+        let unc_base =
+            normalize_windows_path_identity(Path::new(r"\\server\share\roaming\Orca"))
+                .expect("unc base identity");
+        let unc_sibling = normalize_windows_path_identity(Path::new(
+            r"\\?\UNC\server\share\roaming\OrcaCustom",
+        ))
+        .expect("unc sibling identity");
+        assert!(!path_identity_is_same_or_descendant(&unc_sibling, &unc_base));
+    }
+
+    #[test]
+    fn arca_executable_rejects_verbatim_orca_user_data_path_even_with_bundled_runtime() {
+        let root = scratch_dir("reject-verbatim-appdata-orca");
+        let appdata = root.join("AppData");
+        let resources = root.join("resources");
+        write_packaged_version(&resources, "1.4.311");
+        // Orca has an enabled runtime; Arca has only a bundled runtime binary.
+        write_bun_aot_runtime(&appdata.join("Orca"), "1.4.311");
+        let bundled_dir = resources.join("runtime").join("bun-aot");
+        fs::create_dir_all(&bundled_dir).expect("create bundled runtime dir");
+        fs::write(bundled_dir.join("orca-runtime.exe"), b"bundled")
+            .expect("write bundled runtime");
+
+        let arca_exe = root.join("Arca.exe");
+        let orca_dir = appdata.join("Orca");
+        let appdata_text = appdata.to_string_lossy().replace('\\', "/");
+        let variants = vec![
+            format!(r"\\?\{}", orca_dir.to_string_lossy().replace('/', "\\")),
+            format!("//?/{}/orca/", appdata_text.to_ascii_lowercase()),
+            format!(r"\\.\{}", orca_dir.to_string_lossy().replace('/', "\\")),
+        ];
+        for variant in variants {
+            let candidates = desktop_bun_aot_user_data_candidates(
+                &arca_exe,
+                Some(OsStr::new(variant.as_str())),
+                Some(appdata.as_os_str()),
+            );
+            assert_eq!(
+                candidates,
+                vec![appdata.join("Arca")],
+                "variant should be rejected: {variant}"
+            );
+            let resolved = resolve_desktop_bun_aot_runtime_from_context(
+                &arca_exe,
+                &resources,
+                Some(OsStr::new(variant.as_str())),
+                Some(appdata.as_os_str()),
+            );
+            assert_eq!(resolved, None, "variant should be rejected: {variant}");
+        }
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn arca_executable_rejects_verbatim_unc_orca_user_data_path_even_with_bundled_runtime() {
+        let root = scratch_dir("reject-verbatim-unc-orca");
+        let resources = root.join("resources");
+        write_packaged_version(&resources, "1.4.311");
+        let bundled_dir = resources.join("runtime").join("bun-aot");
+        fs::create_dir_all(&bundled_dir).expect("create bundled runtime dir");
+        fs::write(bundled_dir.join("orca-runtime.exe"), b"bundled")
+            .expect("write bundled runtime");
+
+        let arca_exe = root.join("Arca.exe");
+        let unc_appdata = OsStr::new(r"\\server\share\roaming");
+        let variants = [
+            r"\\?\UNC\server\share\roaming\Orca",
+            r"\\?\unc\SERVER\Share\Roaming\Orca",
+            r"\\.\UNC\server\share\roaming\Orca",
+            "//?/UNC/server/share/roaming/Orca/",
+        ];
+        let unc_root =
+            normalize_windows_path_identity(&Path::new(unc_appdata).join("Orca"))
+                .expect("unc root identity");
+        for variant in variants {
+            let candidates = desktop_bun_aot_user_data_candidates(
+                &arca_exe,
+                Some(OsStr::new(variant)),
+                Some(unc_appdata),
+            );
+            assert_eq!(
+                candidates,
+                vec![Path::new(unc_appdata).join("Arca")],
+                "variant should be rejected: {variant}"
+            );
+            let normalized = normalize_windows_path_identity(Path::new(variant))
+                .expect("variant identity");
+            assert!(
+                path_identity_is_same_or_descendant(&normalized, &unc_root),
+                "variant should match the forbidden UNC user-data root: {variant}"
+            );
+        }
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn legacy_orca_executable_rejects_verbatim_arca_user_data_paths() {
+        let root = scratch_dir("legacy-orca-reject-verbatim-arca");
+        let appdata = root.join("AppData");
+        let resources = root.join("resources");
+        write_packaged_version(&resources, "1.4.311");
+        write_bun_aot_runtime(&appdata.join("Arca"), "1.4.311");
+        let bundled_dir = resources.join("runtime").join("bun-aot");
+        fs::create_dir_all(&bundled_dir).expect("create bundled runtime dir");
+        fs::write(bundled_dir.join("orca-runtime.exe"), b"bundled")
+            .expect("write bundled runtime");
+
+        let orca_exe = root.join("Orca.exe");
+        let arca_dir = appdata.join("Arca");
+        let appdata_text = appdata.to_string_lossy().replace('\\', "/");
+        let variants = vec![
+            format!(r"\\?\{}", arca_dir.to_string_lossy().replace('/', "\\")),
+            format!("//?/{}/arca/", appdata_text.to_ascii_lowercase()),
+            format!(r"\\.\{}", arca_dir.to_string_lossy().replace('/', "\\")),
+        ];
+        for variant in variants {
+            let candidates = desktop_bun_aot_user_data_candidates(
+                &orca_exe,
+                Some(OsStr::new(variant.as_str())),
+                Some(appdata.as_os_str()),
+            );
+            assert_eq!(
+                candidates,
+                vec![appdata.join("Orca")],
+                "variant should be rejected: {variant}"
+            );
+            let resolved = resolve_desktop_bun_aot_runtime_from_context(
+                &orca_exe,
+                &resources,
+                Some(OsStr::new(variant.as_str())),
+                Some(appdata.as_os_str()),
+            );
+            assert_eq!(resolved, None, "variant should be rejected: {variant}");
+        }
+
+        let unc_variants = [
+            r"\\?\UNC\server\share\roaming\Arca",
+            r"\\?\unc\SERVER\Share\Roaming\Arca",
+            r"\\.\UNC\server\share\roaming\Arca",
+        ];
+        let unc_appdata = OsStr::new(r"\\server\share\roaming");
+        let unc_root =
+            normalize_windows_path_identity(&Path::new(unc_appdata).join("Arca"))
+                .expect("unc root identity");
+        for variant in unc_variants {
+            let candidates = desktop_bun_aot_user_data_candidates(
+                &orca_exe,
+                Some(OsStr::new(variant)),
+                Some(unc_appdata),
+            );
+            assert_eq!(
+                candidates,
+                vec![Path::new(unc_appdata).join("Orca")],
+                "variant should be rejected: {variant}"
+            );
+            let normalized = normalize_windows_path_identity(Path::new(variant))
+                .expect("variant identity");
+            assert!(
+                path_identity_is_same_or_descendant(&normalized, &unc_root),
+                "variant should match the forbidden UNC user-data root: {variant}"
+            );
+        }
         fs::remove_dir_all(root).ok();
     }
 }

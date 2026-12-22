@@ -90,7 +90,7 @@ export function ArtifactsSettingsPane({
     if (setting.state === 'unsupported') {
       return t(
         'settings.artifacts.hostUnsupported',
-        'Artifact publishing is unavailable on {{host}}.',
+        '{{host}} needs a newer Arca to publish artifacts. Update Arca on {{host}}.',
         { host: hostLabel }
       )
     }

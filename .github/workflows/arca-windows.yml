@@ -14,13 +14,25 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: arca-windows-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  orcad-template:
+    if: github.repository == 'kelly-create/Arca' && github.ref == 'refs/heads/arca'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/qualified-orcad-template.yml
+    with:
+      ref: ${{ github.sha }}
+      standalone_bun: ${{ vars.ORCA_ORCAD_STANDALONE_BUN == 'true' }}
+
   windows:
+    needs: [orcad-template]
     if: github.repository == 'kelly-create/Arca' && github.ref == 'refs/heads/arca'
     runs-on: windows-2022
     timeout-minutes: 100
@@ -81,6 +93,19 @@ jobs:
       - uses: ./.github/actions/install-mobile-dependencies
       - run: pnpm run build:release
       - run: pnpm run ensure:electron-runtime
+      # After the app build so nothing that cleans out/ can drop it; electron-builder ships it.
+      - name: Download the qualified orcad template
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-template
+          path: out/orcad-template
+      - name: Verify the downloaded orcad template
+        shell: pwsh
+        run: |
+          $manifest = 'out/orcad-template/orcad-template.json'
+          $linuxTarget = 'out/orcad-template/targets/linux-x64-glibc'
+          if (-not (Test-Path -LiteralPath $manifest)) { throw "Missing downloaded orcad template manifest at $manifest" }
+          if (-not (Test-Path -LiteralPath $linuxTarget -PathType Container)) { throw "Missing downloaded linux-x64-glibc target at $linuxTarget" }
       - name: Test Windows CLI launcher (Rust)
         shell: pwsh
         run: |
@@ -92,6 +117,7 @@ jobs:
         shell: pwsh
         env:
           ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+          ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Package locally first: no draft asset is uploaded until the packaged launcher passes verification.
@@ -121,6 +147,16 @@ jobs:
           if ($restartProcess.ExitCode -ne 0) {
             throw "Administrator restart launcher failed with exit code $($restartProcess.ExitCode)"
           }
+      - name: Verify packaged orcad template
+        shell: pwsh
+        run: |
+          $templateDir = 'dist/win-unpacked/resources/orcad-template'
+          $manifest = Join-Path $templateDir 'orcad-template.json'
+          $linuxTarget = Join-Path $templateDir 'targets/linux-x64-glibc'
+          if (-not (Test-Path -LiteralPath $manifest)) { throw "Missing packaged orcad template manifest at $manifest" }
+          if (-not (Test-Path -LiteralPath $linuxTarget -PathType Container)) { throw "Missing packaged linux-x64-glibc target at $linuxTarget" }
+          $data = Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json
+          if (-not ($data.targets.PSObject.Properties.Name -contains 'linux-x64-glibc')) { throw 'orcad-template.json does not list linux-x64-glibc' }
       - name: Verify installer and record SHA256
         shell: pwsh
         run: |

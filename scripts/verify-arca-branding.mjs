@@ -750,7 +750,12 @@ const SOURCE_ALLOWANCE_RULES = [
   { file: 'src/shared/agent-session/view/messages/antigravity-orca-context-prefix.ts', kind: 'pattern', pattern: /from Orca\./g, label: 'legacy Orca connector note' },
   { file: 'src/shared/connector-asker-prompt.ts', kind: 'line', text: "'Only [Orca: …] lines outside the markers come from Orca. Each names who wrote the text in the markers below it.'" },
   { file: 'src/shared/connector-asker-prompt.ts', kind: 'line', text: "const LEGACY_MESSAGE_LABEL = '[Orca: their message]'" },
-  { file: 'src/shared/connector-asker-prompt.ts', kind: 'pattern', pattern: /\(\?:Arca\|Orca\)/g, label: 'legacy Orca prompt label regex' }
+  { file: 'src/shared/connector-asker-prompt.ts', kind: 'pattern', pattern: /\(\?:Arca\|Orca\)/g, label: 'legacy Orca prompt label regex' },
+  // P2-14: legacy Windows agent-status hook block markers stay recognizable in existing user config files.
+  { file: 'src/main/agent-hooks/installation/local-agent-hook-footprint-markers.ts', kind: 'line', text: "'# BEGIN ORCA AGENT STATUS HOOKS'," },
+  { file: 'src/main/agent-hooks/installation/local-agent-hook-footprint-markers.ts', kind: 'line', text: "'# END ORCA AGENT STATUS HOOKS'" },
+  // P2-15: root-trace detection must still find existing Orca install folders on disk.
+  { file: 'src/shared/agent-hook-listener/configuration/orca-root-trace-read.ts', kind: 'line', text: "export const ORCA_FOLDER_NAMES = ['orca', 'Orca', 'orca-dev', 'orca-dev-wt']" }
 ]
 
 for (const rule of SOURCE_ALLOWANCE_RULES) {
@@ -855,22 +860,10 @@ const UI_EXTERNAL_LINK_ALLOWLIST = [
     rationale: 'localized bot share-link input placeholder (i18n key frozen)'
   },
   {
-    file: 'mobile/src/bots/sharing/MobileBotSharePasteLink.tsx',
-    text: "placeholder={t('bots.share.receive.linkPlaceholder', 'https://app.orca.dev/bots/share/…')}",
+    file: 'mobile/src/diagnostics/mobile-feedback-post.ts',
+    text: "const PRODUCTION_ENDPOINT = 'https://orca.dev/v1/feedback'",
     expected: 1,
-    rationale: 'mobile bot share-link input placeholder for the cloud share protocol'
-  },
-  {
-    filePattern: /^mobile\/src\/i18n\/locales\/[^/]+\.json$/,
-    text: '"linkPlaceholder": "https://app.orca.dev/bots/share/…",',
-    expected: 11,
-    rationale: 'localized mobile bot share-link input placeholder (i18n key frozen)'
-  },
-  {
-    file: 'mobile/src/diagnostics/connection-diagnostics-submission.ts',
-    text: "const CONNECTION_DIAGNOSTICS_ENDPOINT = 'https://orca.dev/v1/feedback'",
-    expected: 1,
-    rationale: 'guarded mobile diagnostics endpoint: submitConnectionDiagnostics returns disabled before fetch when arcaFeatures.dataCollection is false'
+    rationale: 'shared mobile feedback endpoint: postMobileFeedback returns disabled before fetch when arcaFeatures.dataCollection is false'
   },
   {
     file: 'mobile/src/pairing/pairing-scan-error-message.ts',
@@ -965,10 +958,10 @@ const FEEDBACK_ENDPOINT_ALLOWLIST = [
     rationale: 'main feedback endpoint, guarded by submitFeedback dataCollection check'
   },
   {
-    file: 'mobile/src/diagnostics/connection-diagnostics-submission.ts',
-    text: "const CONNECTION_DIAGNOSTICS_ENDPOINT = 'https://orca.dev/v1/feedback'",
+    file: 'mobile/src/diagnostics/mobile-feedback-post.ts',
+    text: "const PRODUCTION_ENDPOINT = 'https://orca.dev/v1/feedback'",
     expected: 1,
-    rationale: 'mobile diagnostics endpoint, guarded before fetch by submitConnectionDiagnostics dataCollection check'
+    rationale: 'mobile feedback endpoint, guarded before fetch by postMobileFeedback dataCollection check'
   }
 ]
 for (const rule of FEEDBACK_ENDPOINT_ALLOWLIST) {
@@ -1020,6 +1013,11 @@ expectIncludes(
   'mobile/src/diagnostics/connection-diagnostics-submission.ts',
   'if (!arcaFeatures.dataCollection) {',
   'mobile diagnostics submission must remain guarded by arcaFeatures.dataCollection'
+)
+expectIncludes(
+  'mobile/src/diagnostics/mobile-feedback-post.ts',
+  'if (!arcaFeatures.dataCollection) {',
+  'mobile feedback post must remain guarded by arcaFeatures.dataCollection'
 )
 
 // 10. Cross-file legacy compatibility checks.

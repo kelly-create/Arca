@@ -13,8 +13,6 @@ import type { MobileRelayMintFailure } from '../../../../shared/remote-runtime/r
 
 type MobilePageContentProps = {
   closeMobilePage: () => void
-  copyInstallUrl: () => void
-  copyPairingCode: () => void
   devices: readonly PairedMobileDevice[]
   enterFlow: () => void
   generatePairing: (rotate: boolean) => void
@@ -43,7 +41,7 @@ type MobilePageContentProps = {
   relayMintFailure: MobileRelayMintFailure | null
   onUseLan: () => void
   onRetryRelay: () => void
-  onCopyRelayDiagnostics: () => void
+  onCopyRelayDiagnostics: () => Promise<boolean>
   platform: Platform
   refreshingNetworkInterfaces: boolean
   revokeDevice: (id: string) => void
@@ -59,8 +57,6 @@ type MobilePageContentProps = {
 
 export function MobilePageContent({
   closeMobilePage,
-  copyInstallUrl,
-  copyPairingCode,
   devices,
   enterFlow,
   generatePairing,
@@ -129,7 +125,6 @@ export function MobilePageContent({
               installQrUrl={installQrUrl}
               installCopy={getInstallCopy(platform, t)}
               onOpenInstallUrl={openInstallUrl}
-              onCopyInstallUrl={copyInstallUrl}
               pairQrDataUrl={pairQrDataUrl}
               pairQrSize={pairQrSize}
               pairingUrl={pairingUrl}
@@ -144,7 +139,6 @@ export function MobilePageContent({
               onConnectionModeChange={handleConnectionModeChange}
               onRegeneratePairing={() => generatePairing(true)}
               canGeneratePairing={canGeneratePairing}
-              onCopyPairingCode={copyPairingCode}
               networkInterfaces={networkInterfaces}
               customAddresses={customAddresses}
               selectedAddress={selectedAddress}
