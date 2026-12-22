@@ -32,6 +32,7 @@ const {
 const SHA256_PATTERN = /^[a-f0-9]{64}$/
 const BROWSER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 const TEMPLATE_SCHEMA_VERSION = 3
+const ORCAD_TEMPLATE_TARGETS_ENV = 'ORCA_ORCAD_TEMPLATE_TARGETS'
 
 function sha256(path) {
   return createHash('sha256').update(readFileSync(path)).digest('hex')
@@ -268,8 +269,46 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion, s
   requireExactNames(listFiles(targetDir), inventory, `${target} file inventory`)
 }
 
+/**
+ * Default target inventory for packaged-template verification. Release packaging can narrow it
+ * via `ORCA_ORCAD_TEMPLATE_TARGETS` (for example Linux + Windows only); compat slots stay
+ * optional and are appended from the manifest. Fails closed on malformed configuration.
+ */
+function resolveDefaultOrcadTemplateTargets(env = process.env) {
+  const raw = env[ORCAD_TEMPLATE_TARGETS_ENV]
+  if (raw === undefined || raw === '') {
+    return ORCAD_TEMPLATE_TARGETS
+  }
+  const targets = raw.split(',').map((target) => target.trim())
+  if (targets.some((target) => target === '')) {
+    throw new Error(
+      `[verify-packaged-orcad-template] ${ORCAD_TEMPLATE_TARGETS_ENV} must be a comma-separated list of targets without empty entries; got ${JSON.stringify(raw)}`
+    )
+  }
+  const unknown = targets.filter((target) => !ORCAD_TEMPLATE_TARGETS.includes(target))
+  if (unknown.length > 0) {
+    throw new Error(
+      `[verify-packaged-orcad-template] ${ORCAD_TEMPLATE_TARGETS_ENV} contains unknown target(s) ${unknown.join(',')}; expected a comma-separated subset of ${ORCAD_TEMPLATE_TARGETS.join(',')}`
+    )
+  }
+  const seen = new Set()
+  const duplicates = new Set()
+  for (const target of targets) {
+    if (seen.has(target)) {
+      duplicates.add(target)
+    }
+    seen.add(target)
+  }
+  if (duplicates.size > 0) {
+    throw new Error(
+      `[verify-packaged-orcad-template] ${ORCAD_TEMPLATE_TARGETS_ENV} contains duplicate target(s) ${[...duplicates].join(',')}`
+    )
+  }
+  return targets
+}
+
 /** `targets` narrows the inventory for a CI-only partial template; packaging checks them all. */
-function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARGETS) {
+function verifyPackagedOrcadTemplate(resourcesDir, targets = resolveDefaultOrcadTemplateTargets()) {
   const templateDir = join(resourcesDir, 'orcad-template')
   const manifest = requireRecord(readManifest(templateDir), 'manifest')
   if (![TEMPLATE_SCHEMA_VERSION, 4, 5, 6].includes(manifest.schemaVersion)) {
@@ -390,7 +429,9 @@ function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARG
 }
 
 module.exports = {
+  ORCAD_TEMPLATE_TARGETS_ENV,
   TEMPLATE_SCHEMA_VERSION,
   listOrcadTemplateResourcePaths,
+  resolveDefaultOrcadTemplateTargets,
   verifyPackagedOrcadTemplate
 }

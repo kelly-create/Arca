@@ -29,6 +29,7 @@ jobs:
     uses: ./.github/workflows/qualified-orcad-template.yml
     with:
       ref: ${{ github.sha }}
+      include_macos: false
       standalone_bun: ${{ vars.ORCA_ORCAD_STANDALONE_BUN == 'true' }}
 
   windows:
@@ -118,6 +119,7 @@ jobs:
         env:
           ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
           ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
+          ORCA_ORCAD_TEMPLATE_TARGETS: 'linux-arm64-glibc,linux-x64-glibc,linux-arm64-musl,linux-x64-musl,win32-arm64,win32-x64'
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Package locally first: no draft asset is uploaded until the packaged launcher passes verification.
@@ -152,11 +154,14 @@ jobs:
         run: |
           $templateDir = 'dist/win-unpacked/resources/orcad-template'
           $manifest = Join-Path $templateDir 'orcad-template.json'
-          $linuxTarget = Join-Path $templateDir 'targets/linux-x64-glibc'
+          $expectedTargets = @('linux-x64-glibc', 'linux-arm64-glibc', 'linux-x64-musl', 'linux-arm64-musl', 'win32-x64', 'win32-arm64')
           if (-not (Test-Path -LiteralPath $manifest)) { throw "Missing packaged orcad template manifest at $manifest" }
-          if (-not (Test-Path -LiteralPath $linuxTarget -PathType Container)) { throw "Missing packaged linux-x64-glibc target at $linuxTarget" }
           $data = Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json
-          if (-not ($data.targets.PSObject.Properties.Name -contains 'linux-x64-glibc')) { throw 'orcad-template.json does not list linux-x64-glibc' }
+          foreach ($target in $expectedTargets) {
+            $targetDir = Join-Path $templateDir "targets/$target"
+            if (-not (Test-Path -LiteralPath $targetDir -PathType Container)) { throw "Missing packaged $target target at $targetDir" }
+            if (-not ($data.targets.PSObject.Properties.Name -contains $target)) { throw "orcad-template.json does not list $target" }
+          }
       - name: Verify installer and record SHA256
         shell: pwsh
         run: |

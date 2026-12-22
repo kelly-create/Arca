@@ -37,7 +37,10 @@ const {
   finalizePackagedOrcadTemplate,
   orcadTemplateMacEntitlements
 } = require('./packaged-orcad-template.cjs')
-const { verifyPackagedOrcadTemplate } = require('./verify-packaged-orcad-template.cjs')
+const {
+  resolveDefaultOrcadTemplateTargets,
+  verifyPackagedOrcadTemplate
+} = require('./verify-packaged-orcad-template.cjs')
 
 const ENTITLEMENTS = '/repo/resources/build/entitlements.mac.plist'
 const TEMPLATE_DIR = join('/app/Contents/Resources', 'orcad-template')
@@ -98,7 +101,10 @@ function writeAndHardLink(sourceRoot, packagedRoot, relPath, content) {
   return sha256(content)
 }
 
-function createHardLinkedTemplateFixture({ standalone = false } = {}) {
+function createHardLinkedTemplateFixture({
+  standalone = false,
+  templateTargets = ORCAD_TEMPLATE_TARGETS
+} = {}) {
   const root = mkdtempSync(join(tmpdir(), 'orca-packaged-template-'))
   tempDirs.push(root)
   const sourceTemplateDir = join(root, 'out', 'orcad-template')
@@ -125,7 +131,7 @@ function createHardLinkedTemplateFixture({ standalone = false } = {}) {
   }
 
   const targets = {}
-  for (const target of ORCAD_TEMPLATE_TARGETS) {
+  for (const target of templateTargets) {
     const targetFiles = standalone
       ? orcadStandaloneTemplateTargetFilenames(target)
       : orcadTemplateTargetFilenames(target)
@@ -257,5 +263,67 @@ describe('finalizePackagedOrcadTemplate version stamping', () => {
     expect(statSync(packagedPkgPath).ino).toBe(beforePkgIno)
     expect(statSync(packagedManifestPath).ino).toBe(beforeManifestIno)
     expect(() => verifyPackagedOrcadTemplate(resourcesDir)).not.toThrow()
+  })
+})
+
+const LINUX_WINDOWS_TEMPLATE_TARGETS = [
+  'linux-arm64-glibc',
+  'linux-x64-glibc',
+  'linux-arm64-musl',
+  'linux-x64-musl',
+  'win32-arm64',
+  'win32-x64'
+]
+
+describe('resolveDefaultOrcadTemplateTargets', () => {
+  it('returns every known target when ORCA_ORCAD_TEMPLATE_TARGETS is unset or empty', () => {
+    expect(resolveDefaultOrcadTemplateTargets({})).toEqual(ORCAD_TEMPLATE_TARGETS)
+    expect(resolveDefaultOrcadTemplateTargets({ ORCA_ORCAD_TEMPLATE_TARGETS: '' })).toEqual(
+      ORCAD_TEMPLATE_TARGETS
+    )
+  })
+
+  it('accepts the six Linux and Windows targets', () => {
+    expect(
+      resolveDefaultOrcadTemplateTargets({
+        ORCA_ORCAD_TEMPLATE_TARGETS: LINUX_WINDOWS_TEMPLATE_TARGETS.join(',')
+      })
+    ).toEqual(LINUX_WINDOWS_TEMPLATE_TARGETS)
+  })
+
+  it.each([
+    ['an unknown target', 'linux-x64-glibc,darwin-riscv64', /unknown target\(s\) darwin-riscv64/],
+    [
+      'a duplicate target',
+      'linux-x64-glibc,win32-x64,linux-x64-glibc',
+      /duplicate target\(s\) linux-x64-glibc/
+    ],
+    ['an empty entry', 'linux-x64-glibc,', /without empty entries/],
+    ['a blank entry', 'linux-x64-glibc, ,win32-x64', /without empty entries/]
+  ])('rejects %s', (_label, value, pattern) => {
+    expect(() =>
+      resolveDefaultOrcadTemplateTargets({ ORCA_ORCAD_TEMPLATE_TARGETS: value })
+    ).toThrow(pattern)
+  })
+
+  it('verifies a Linux and Windows-only manifest when the env override is set', () => {
+    const { resourcesDir } = createHardLinkedTemplateFixture({
+      templateTargets: LINUX_WINDOWS_TEMPLATE_TARGETS
+    })
+    const previous = process.env.ORCA_ORCAD_TEMPLATE_TARGETS
+    try {
+      process.env.ORCA_ORCAD_TEMPLATE_TARGETS = LINUX_WINDOWS_TEMPLATE_TARGETS.join(',')
+      expect(() => verifyPackagedOrcadTemplate(resourcesDir)).not.toThrow()
+      delete process.env.ORCA_ORCAD_TEMPLATE_TARGETS
+      expect(() => verifyPackagedOrcadTemplate(resourcesDir)).toThrow(
+        /target manifest inventory mismatch/
+      )
+    } finally {
+      if (previous === undefined) {
+        delete process.env.ORCA_ORCAD_TEMPLATE_TARGETS
+      } else {
+        process.env.ORCA_ORCAD_TEMPLATE_TARGETS = previous
+      }
+    }
   })
 })

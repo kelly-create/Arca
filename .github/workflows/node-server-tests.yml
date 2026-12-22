@@ -58,6 +58,10 @@ on:
         description: Disable all GitHub Actions cache restores and saves (for isolated PR-source signing runs)
         type: boolean
         default: false
+      include_macos:
+        description: Include macOS lanes and orcad template targets (false builds Linux and Windows only)
+        type: boolean
+        default: true
   # Release and dev builds qualify every platform for the template they ship.
   workflow_call:
     inputs:
@@ -81,6 +85,10 @@ on:
         description: Disable all GitHub Actions cache restores and saves (for isolated PR-source signing runs)
         type: boolean
         default: false
+      include_macos:
+        description: Include macOS lanes and orcad template targets (false builds Linux and Windows only)
+        type: boolean
+        default: true
   # Requalify fresh builds daily; publish missing immutable Windows cache keys.
   schedule:
     - cron: '30 11 * * *'
@@ -106,7 +114,7 @@ jobs:
       should_run: ${{ inputs.build_template && 'true' || steps.scope.outputs.should_run || steps.graph.outputs.should_run }}
       qualification: ${{ steps.scope.outputs.qualification || steps.graph.outputs.qualification }}
       native_compatibility: ${{ steps.scope.outputs.native_compatibility || steps.graph.outputs.native_compatibility }}
-      runners: ${{ steps.scope.outputs.runners || steps.graph.outputs.runners }}
+      runners: ${{ steps.runners.outputs.runners }}
     env:
       ORCA_SCOPE_PATHS: |
         .github/actions/install-node-dependencies
@@ -176,6 +184,21 @@ jobs:
             fi
             node config/scripts/node-server/qualification/node-server-change-scope.mjs "$RUNNER_TEMP/node-server-changes" --modified-paths "$RUNNER_TEMP/node-server-modified" "${NATIVE_SCOPE_ARGS[@]}"
           fi
+      - name: Drop macOS runners when include_macos is false
+        id: runners
+        shell: bash
+        env:
+          INCLUDE_MACOS: ${{ inputs.include_macos }}
+          SCOPE_RUNNERS: ${{ steps.scope.outputs.runners }}
+          GRAPH_RUNNERS: ${{ steps.graph.outputs.runners }}
+        run: |
+          runners="${SCOPE_RUNNERS:-$GRAPH_RUNNERS}"
+          if [ "$INCLUDE_MACOS" = "false" ] && [ -n "$runners" ]; then
+            runners="$(node -e "const runners = JSON.parse(process.argv[1]); if (!Array.isArray(runners)) throw new Error('runners output must be a JSON array'); process.stdout.write(JSON.stringify(runners.filter((runner) => !String(runner).startsWith('macos-'))))" "$runners")"
+          fi
+          if [ -n "$runners" ]; then
+            echo "runners=$runners" >> "$GITHUB_OUTPUT"
+          fi
 
   persistence:
     needs: [changes]
@@ -193,7 +216,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.changes.outputs.runners || '["ubuntu-22.04","ubuntu-24.04-arm","macos-15","macos-15-intel","windows-2022","windows-11-arm"]') }}
+        os: ${{ fromJSON(needs.changes.outputs.runners || (format('{0}', inputs.include_macos) == 'false' && '["ubuntu-22.04","ubuntu-24.04-arm","windows-2022","windows-11-arm"]' || '["ubuntu-22.04","ubuntu-24.04-arm","macos-15","macos-15-intel","windows-2022","windows-11-arm"]')) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -1068,9 +1091,15 @@ jobs:
       - wait: [template-source, template-dependencies]
       - name: Merge the lanes and gate the full slot matrix
         shell: bash
+        env:
+          INCLUDE_MACOS: ${{ inputs.include_macos }}
         run: |
           node "$(if [ -f config/scripts/orcad-distribution/prebuilds/merge-orcad-prebuilds.mjs ]; then printf %s config/scripts/orcad-distribution/prebuilds/merge-orcad-prebuilds.mjs; else printf %s config/scripts/merge-orcad-prebuilds.mjs; fi)" "$RUNNER_TEMP"/orcad-prebuild-lanes/*
-          pnpm build:orcad-prebuilds --require-slots
+          if [ "$INCLUDE_MACOS" = "false" ]; then
+            pnpm build:orcad-prebuilds --require-slots linux-arm64-glibc,linux-x64-glibc,linux-arm64-musl,linux-x64-musl,win32-arm64,win32-x64
+          else
+            pnpm build:orcad-prebuilds --require-slots
+          fi
           pnpm build:orcad-prebuilds --require-slots linux-x64-glibc217
       # The page the qualification lanes tested, not a rebuild.
       - uses: actions/download-artifact@v8
@@ -1090,10 +1119,18 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/orcad-rust-bins
       - name: Build desktop orcad template
+        shell: bash
         env:
+          INCLUDE_MACOS: ${{ inputs.include_macos }}
           ORCA_ORCAD_STANDALONE_BUN: ${{ inputs.standalone_bun && '1' || '0' }}
           ORCAD_RUST_BIN_DIR: ${{ inputs.standalone_bun && format('{0}/orcad-rust-bins', runner.temp) || '' }}
-        run: pnpm build:orcad-template
+        run: |
+          if [ "$INCLUDE_MACOS" = "false" ]; then
+            pnpm run build:packages
+            node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/orcad-distribution/template/build-orcad-template.mjs --targets linux-arm64-glibc,linux-x64-glibc,linux-arm64-musl,linux-x64-musl,win32-arm64,win32-x64
+          else
+            pnpm build:orcad-template
+          fi
       - name: Report the template size
         shell: bash
         run: |

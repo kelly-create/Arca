@@ -14,6 +14,10 @@ on:
         description: Build standalone Bun zero-Node orcad template instead of pinned Node
         type: boolean
         default: false
+      include_macos:
+        description: Include macOS server targets in the qualified template (false builds Linux and Windows only)
+        type: boolean
+        default: true
       disable_cache:
         description: Skip restoring or saving the cached orcad template (for credentialed signing workflows)
         type: boolean
@@ -69,7 +73,7 @@ jobs:
         env:
           RUNNER_PROFILE: github-hosted
           ORCAD_RUNTIME_MODE: ${{ inputs.standalone_bun && 'bun' || 'node' }}
-        run: echo "key=orcad-qualified-template-v2-$ORCAD_RUNTIME_MODE-$RUNNER_PROFILE-$(git -C .build/workflow-policy rev-parse HEAD:.github)-$(git rev-parse HEAD)-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+        run: echo "key=orcad-qualified-template-v2-$ORCAD_RUNTIME_MODE-$RUNNER_PROFILE-${{ inputs.include_macos && 'all' || 'linux-win' }}-$(git -C .build/workflow-policy rev-parse HEAD:.github)-$(git rev-parse HEAD)-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
       - if: ${{ !inputs.disable_cache }}
         uses: actions/cache/restore@v5
         id: restore
@@ -83,6 +87,7 @@ jobs:
         shell: bash
         env:
           ORCA_ORCAD_STANDALONE_BUN: ${{ inputs.standalone_bun && '1' || '0' }}
+          ORCA_ORCAD_TEMPLATE_TARGETS: ${{ !inputs.include_macos && 'linux-arm64-glibc,linux-x64-glibc,linux-arm64-musl,linux-x64-musl,win32-arm64,win32-x64' || '' }}
         run: |
           if node -e "const fs=require('node:fs'); require('./config/dark-build-switches.cjs').assertNotDarkBuild(['out/orcad-template']); const m=JSON.parse(fs.readFileSync('out/orcad-template/orcad-template.json','utf8')); const wantBun=process.env.ORCA_ORCAD_STANDALONE_BUN==='1'; if ((m.runtime==='standalone-bun')!==wantBun) process.exit(1); require(fs.existsSync('./config/scripts/orcad-distribution/template/verify-packaged-orcad-template.cjs') ? './config/scripts/orcad-distribution/template/verify-packaged-orcad-template.cjs' : './config/scripts/verify-packaged-orcad-template.cjs').verifyPackagedOrcadTemplate('out')"; then
             echo 'valid=true' >> "$GITHUB_OUTPUT"
@@ -110,6 +115,7 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
       build_template: true
+      include_macos: ${{ inputs.include_macos }}
       reuse_windows_prebuild_cache: ${{ inputs.reuse_windows_prebuild_cache }}
       standalone_bun: ${{ inputs.standalone_bun }}
       disable_cache: ${{ inputs.disable_cache }}
