@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+<defs>
+<linearGradient id="arca28bg" x2="0%" y2="100%"><stop stop-color="#feffff"/><stop offset=".5" stop-color="#f1f4f8"/><stop offset="1" stop-color="#e3e8f0"/></linearGradient>
+<linearGradient id="arca28bar"><stop stop-color="#2051bb"/><stop offset="1" stop-color="#3a80f6"/></linearGradient>
+</defs>
+<rect x=".5" y=".5" width="27" height="27" rx="6" fill="url(#arca28bg)" stroke="#152343" stroke-opacity=".16"/>
+<path fill="#0f172a" d="M14 5 22 22H18.5L14 11 9.5 22H6Z"/>
+<path fill="url(#arca28bar)" d="M11.5 15H18.5L17 18H10Z"/>
+</svg>

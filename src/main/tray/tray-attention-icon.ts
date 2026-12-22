@@ -40,8 +40,10 @@ export function composeTrayAttentionIcon(base: NativeImage): NativeImage {
 
   // Keep Electron's BGRA format through the bitmap round trip.
   const bitmap = base.toBitmap()
-  const dotRadius = Math.max(2, Math.round(Math.min(width, height) * 0.2))
-  const ringRadius = dotRadius + 1
+  const minSide = Math.min(width, height)
+  const dotRadius = Math.max(2, Math.round(minSide * 0.2))
+  // Widen the white halo on HiDPI Windows trays so it stays legible around the larger dot.
+  const ringRadius = dotRadius + Math.max(1, Math.round(minSide / 24))
   // Top-right badge preserves the main bottom-left glyph; only the outer ring may clip a corner pixel.
   const centerX = width - 1 - dotRadius
   const centerY = dotRadius

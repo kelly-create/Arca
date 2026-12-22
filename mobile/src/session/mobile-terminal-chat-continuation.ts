@@ -310,5 +310,4 @@ const copy = {
       'session.terminalChatContinuation.workerTaskOpen',
       'This terminal still has an open worker task. Try again after that task ends.'
     )
-    )
 }

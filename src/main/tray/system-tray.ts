@@ -8,6 +8,7 @@ import { buildTrayMenu, safeMenuAction } from './system-tray-menu'
 import { composeTrayAttentionIcon, tintTrayTemplateForAttention } from './tray-attention-icon'
 import { createMacMenuBarImage, stampMacDevBadge } from './mac-menu-bar-image'
 import { MacMenuBarTray, waitForMacMenuBarRetirement } from './mac-menu-bar-tray'
+import { WindowsTrayIconController, type WindowsTrayIconSize } from './windows-tray-icon'
 
 import type { MenuBarQACommand } from './mac-menu-bar-protocol'
 import {
@@ -58,6 +59,10 @@ let devIndicator: { label: string | null } | null = null
 
 let nativeThemeUpdatedListener: (() => void) | null = null
 
+// Windows tray HICONs are built from the 1x bitmap, so track the physical-pixel size currently applied.
+let windowsTrayController: WindowsTrayIconController | null = null
+let currentWindowsTraySize: WindowsTrayIconSize | null = null
+
 // Per-worktree tooltips distinguish concurrent dev instances.
 function baseTooltip(): string {
   if (!devIndicator) {
@@ -65,9 +70,6 @@ function baseTooltip(): string {
   }
   return devIndicator.label ? `Arca DEV (${devIndicator.label})` : 'Arca DEV'
 }
-
-// Downscale the app image for Windows' 16px notification-area slot.
-const TRAY_ICON_SIZE = 16
 
 function applyTrayImage(): void {
   if (!tray || tray.isDestroyed() || !baseTrayImage) {
@@ -151,6 +153,12 @@ function stopWatchingMacAppearance(): void {
   nativeThemeUpdatedListener = null
 }
 
+function stopWatchingWindowsDisplayMetrics(): void {
+  windowsTrayController?.destroy()
+  windowsTrayController = null
+  currentWindowsTraySize = null
+}
+
 /** Create at most one tray per desktop process. */
 export function createSystemTray(opts: SystemTrayOptions): SystemTray | null {
   try {
@@ -189,10 +197,18 @@ function createSystemTrayForPlatform(opts: SystemTrayOptions): SystemTray | null
     if (devIndicator) {
       baseTrayImage = stampMacDevBadge(baseTrayImage)
     }
+  } else if (process.platform === 'win32') {
+    windowsTrayController = new WindowsTrayIconController(({ image, size }) => {
+      baseTrayImage = image
+      currentWindowsTraySize = size
+      applyTrayImage()
+    })
+    baseTrayImage = windowsTrayController.createInitialImage(opts.appIcon)
+    currentWindowsTraySize = windowsTrayController.currentSize
   } else {
     baseTrayImage = createAppIconImage(opts.appIcon).resize({
-      width: process.platform === 'linux' ? 32 : TRAY_ICON_SIZE,
-      height: process.platform === 'linux' ? 32 : TRAY_ICON_SIZE
+      width: 32,
+      height: 32
     })
   }
 
@@ -209,7 +225,14 @@ function createSystemTrayForPlatform(opts: SystemTrayOptions): SystemTray | null
     })
     tray = helperTray
   } else {
-    tray = createNativeTray(baseTrayImage, opts)
+    const nativeTray = createNativeTray(baseTrayImage, opts)
+    tray = nativeTray
+    if (process.platform === 'win32') {
+      // tray.getBounds() is available now, so refine for multi-monitor taskbars before the first paint.
+      const refined = windowsTrayController?.attachTray(nativeTray, opts.appIcon)
+      baseTrayImage = refined?.image ?? baseTrayImage
+      currentWindowsTraySize = refined?.size ?? currentWindowsTraySize
+    }
   }
   applyTrayImage()
   trayOptions = opts
@@ -279,6 +302,14 @@ export function rebuildSystemTrayMenu(): void {
   })
 }
 
+/** Replaces the Windows tray bitmap immediately after the Settings app icon changes. */
+export function refreshSystemTrayIcon(appIcon: unknown): void {
+  if (process.platform !== 'win32' || !trayOptions) {
+    return
+  }
+  windowsTrayController?.refreshAppIcon(appIcon)
+}
+
 /** Applies the persisted macOS visibility preference without affecting Windows. */
 export function setMacMenuBarIconVisible(
   visible: boolean,
@@ -306,6 +337,7 @@ export function setTrayAttention(active: boolean): void {
 
 export function destroySystemTray(): Promise<void> {
   stopWatchingMacAppearance()
+  stopWatchingWindowsDisplayMetrics()
   if (tray && process.platform === 'darwin') {
     reportMenuBarHost(null)
     markMacIconShown(false)

@@ -286,5 +286,13 @@ export function applyAppIcon(value: unknown): void {
       window.setIcon(image)
     }
   }
+  if (process.platform === 'win32') {
+    // Lazy import breaks the app-icon -> system-tray -> app-icon static dependency cycle.
+    void import('../../tray/system-tray')
+      .then(({ refreshSystemTrayIcon }) => refreshSystemTrayIcon(value))
+      .catch((error) => {
+        console.warn('[app-icon] failed to refresh Windows tray icon', error)
+      })
+  }
   persistMacDockIcon(value)
 }

@@ -42,6 +42,9 @@ vi.mock('./mac-menu-bar-image', () => ({
   createMacMenuBarImage: () => image,
   stampMacDevBadge: () => image
 }))
+vi.mock('./windows-tray-icon', () => ({
+  WindowsTrayIconController: class {}
+}))
 vi.mock('./mac-menu-bar-tray', () => ({
   waitForMacMenuBarRetirement: () => Promise.resolve(),
   MacMenuBarTray: class {
